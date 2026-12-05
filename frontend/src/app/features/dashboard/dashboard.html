@@ -1,0 +1,192 @@
+
+<div class="dashboard-layout" [class.dark-theme]="isDarkMode">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+
+    <div class="brand">
+      <mat-icon>account_balance_wallet</mat-icon>
+      <span>SpendWise</span>
+    </div>
+
+    <div class="nav-section">
+      <p class="nav-heading">MENU</p>
+
+      @for (item of navigationItems; track item.label) {
+        <a
+          class="nav-item"
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+        >
+          <mat-icon>{{ item.icon }}</mat-icon>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+
+      <button class="nav-item add-expense" type="button">
+        <mat-icon>add_circle</mat-icon>
+        <span>Add Expense</span>
+      </button>
+
+    </div>
+
+    <div class="sidebar-bottom">
+      <button class="nav-item" type="button">
+        <mat-icon>settings</mat-icon>
+        <span>Settings</span>
+      </button>
+    </div>
+
+  </aside>
+
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <!-- Topbar -->
+    <header class="topbar">
+
+      <div>
+        <h2>Dashboard</h2>
+        <p>
+          Welcome back, {{ userName }}! Here's your financial overview.
+        </p>
+      </div>
+
+      <div class="topbar-right">
+
+        <!-- Theme Toggle -->
+        <button
+          mat-icon-button
+          type="button"
+          (click)="toggleTheme()"
+          [attr.aria-label]="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+        >
+          <mat-icon>
+            {{ isDarkMode ? 'light_mode' : 'dark_mode' }}
+          </mat-icon>
+        </button>
+
+        <!-- Notifications -->
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Notifications"
+        >
+          <mat-icon>notifications_none</mat-icon>
+        </button>
+
+        <!-- Profile -->
+        <div class="profile">
+
+          <div class="avatar">
+            {{ userName.charAt(0).toUpperCase() }}
+          </div>
+
+          <div class="profile-info">
+            <strong>{{ userName }}</strong>
+            <small>Personal Account</small>
+          </div>
+
+        </div>
+
+      </div>
+
+    </header>
+
+
+    <!-- Dashboard Content -->
+    <section class="dashboard-content">
+
+      <div class="section-heading">
+        <div>
+          <h2>Dashboard Overview</h2>
+          <p>Here's what's happening with your money.</p>
+        </div>
+
+        <span class="demo-label">Demo Data</span>
+      </div>
+
+
+      <!-- Summary Cards -->
+      <div class="summary-grid">
+
+        @for (card of summaryCards; track card.title) {
+
+          <div class="summary-card">
+
+            <div class="card-top">
+
+              <div class="card-icon" [ngClass]="card.color">
+                <mat-icon>{{ card.icon }}</mat-icon>
+              </div>
+
+              <button
+                mat-icon-button
+                type="button"
+                class="more-button"
+                aria-label="More information"
+              >
+                <mat-icon>more_horiz</mat-icon>
+              </button>
+
+            </div>
+
+            <p class="summary-label">{{ card.title }}</p>
+
+            <h3 class="summary-value">
+              {{ card.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </h3>
+
+            <p class="summary-description">
+              {{ card.description }}
+            </p>
+
+          </div>
+
+        }
+
+      </div>
+
+
+      <!-- Income vs Expenses Chart -->
+      <div class="chart-card">
+
+        <div class="chart-heading">
+
+          <div>
+            <h3>Income vs Expenses</h3>
+            <p>Monthly financial comparison</p>
+          </div>
+
+          <div class="chart-period">
+            <mat-icon>calendar_month</mat-icon>
+            <span>Last 6 months</span>
+          </div>
+
+        </div>
+
+        <div class="chart-container">
+          <canvas #incomeExpenseCanvas></canvas>
+        </div>
+
+      </div>
+
+
+      <!-- Future Dashboard Sections -->
+      <div class="dashboard-placeholder">
+
+        <mat-icon>receipt_long</mat-icon>
+
+        <h3>Recent Transactions</h3>
+
+        <p>Your latest income and expense transactions will appear here.</p>
+
+      </div>
+
+    </section>
+
+  </main>
+
+</div>

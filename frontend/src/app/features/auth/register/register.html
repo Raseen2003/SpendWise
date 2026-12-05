@@ -1,0 +1,235 @@
+
+<div class="register-container">
+
+  <!-- Left Side - Branding -->
+  <div class="register-left">
+
+    <div class="brand">
+      <mat-icon>account_balance_wallet</mat-icon>
+      <span>SpendWise</span>
+    </div>
+
+    <div class="welcome-content">
+      <h1>Start your journey to financial freedom.</h1>
+
+      <p>
+        Create your account and take the first step
+        towards smarter money management.
+      </p>
+
+      <div class="feature">
+        <mat-icon>payments</mat-icon>
+        <span>Manage all your expenses in one place</span>
+      </div>
+
+      <div class="feature">
+        <mat-icon>savings</mat-icon>
+        <span>Build better saving habits</span>
+      </div>
+
+      <div class="feature">
+        <mat-icon>analytics</mat-icon>
+        <span>Understand your financial progress</span>
+      </div>
+    </div>
+
+    <div class="left-footer">
+      © 2026 SpendWise. All rights reserved.
+    </div>
+
+  </div>
+
+  <!-- Right Side - Register Form -->
+  <div class="register-right">
+
+    <div class="register-card">
+
+      <div class="mobile-brand">
+        <mat-icon>account_balance_wallet</mat-icon>
+        <span>SpendWise</span>
+      </div>
+
+      <div class="form-heading">
+        <h2>Create your account</h2>
+        <p>Enter your details to get started with SpendWise.</p>
+      </div>
+
+      <form (ngSubmit)="onRegister()" #registerForm="ngForm">
+        @if (successMessage) {
+  <div class="success-message">
+    {{ successMessage }}
+  </div>
+}
+
+@if (errorMessage) {
+  <div class="error-message">
+    {{ errorMessage }}
+  </div>
+}
+
+        <!-- Full Name -->
+        <label>Full Name</label>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-icon matPrefix>person_outline</mat-icon>
+
+          <input
+            matInput
+            type="text"
+            name="fullName"
+            placeholder="Enter your full name"
+            [(ngModel)]="fullName"
+            required
+            minlength="3"
+            #nameInput="ngModel"
+          />
+
+          @if (nameInput.invalid && nameInput.touched) {
+            <mat-error>Please enter your name (at least 3 characters).</mat-error>
+          }
+        </mat-form-field>
+
+        <!-- Email -->
+        <label>Email Address</label>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-icon matPrefix>mail_outline</mat-icon>
+
+          <input
+            matInput
+            type="email"
+            name="email"
+            placeholder="Enter your email"
+            [(ngModel)]="email"
+            required
+            email
+            #emailInput="ngModel"
+          />
+
+          @if (emailInput.invalid && emailInput.touched) {
+            <mat-error>Please enter a valid email address.</mat-error>
+          }
+        </mat-form-field>
+
+        <!-- Phone -->
+        <label>Phone Number <span class="optional">(Optional)</span></label>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-icon matPrefix>call</mat-icon>
+
+          <input
+            matInput
+            type="tel"
+            name="phone"
+            placeholder="Enter your phone number"
+            [(ngModel)]="phone"
+          />
+        </mat-form-field>
+
+        <!-- Password -->
+        <label>Password</label>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-icon matPrefix>lock_outline</mat-icon>
+
+          <input
+            matInput
+            [type]="hidePassword ? 'password' : 'text'"
+            name="password"
+            placeholder="Create a password"
+            [(ngModel)]="password"
+            required
+            minlength="6"
+            #passwordInput="ngModel"
+          />
+
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="hidePassword = !hidePassword"
+          >
+            <mat-icon>
+              {{ hidePassword ? 'visibility_off' : 'visibility' }}
+            </mat-icon>
+          </button>
+
+          @if (passwordInput.invalid && passwordInput.touched) {
+            <mat-error>Password must contain at least 6 characters.</mat-error>
+          }
+        </mat-form-field>
+
+        <!-- Confirm Password -->
+        <label>Confirm Password</label>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-icon matPrefix>lock</mat-icon>
+
+          <input
+            matInput
+            [type]="hideConfirmPassword ? 'password' : 'text'"
+            name="confirmPassword"
+            placeholder="Confirm your password"
+            [(ngModel)]="confirmPassword"
+            required
+            #confirmInput="ngModel"
+          />
+
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="hideConfirmPassword = !hideConfirmPassword"
+          >
+            <mat-icon>
+              {{ hideConfirmPassword ? 'visibility_off' : 'visibility' }}
+            </mat-icon>
+          </button>
+
+          @if (confirmInput.touched && confirmPassword !== password) {
+            <mat-error>Passwords do not match.</mat-error>
+          }
+        </mat-form-field>
+
+        <!-- Terms -->
+        <div class="terms-section">
+          <mat-checkbox
+            [(ngModel)]="acceptTerms"
+            name="acceptTerms"
+          >
+            I agree to the Terms and Conditions
+          </mat-checkbox>
+        </div>
+
+        <!-- Register Button -->
+      <button
+  mat-flat-button
+  color="primary"
+  type="submit"
+  class="register-button"
+  [disabled]="
+    registerForm.invalid ||
+    !acceptTerms ||
+    password !== confirmPassword ||
+    isLoading
+  "
+>
+  @if (isLoading) {
+    Creating Account...
+  } @else {
+  <span>Create Account</span>
+  <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+}
+</button>
+      </form>
+
+      <div class="login-link">
+        Already have an account?
+        <a routerLink="/login">Sign in</a>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>

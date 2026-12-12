@@ -1,5 +1,4 @@
-
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, Router } from '@angular/router';
@@ -28,7 +27,7 @@ import { AuthService } from '../../../core/services/auth';
   templateUrl: './register.html',
   styleUrl: './register.scss'
 })
-export class Register {
+export class Register implements OnDestroy {
 
   fullName = '';
   email = '';
@@ -39,20 +38,35 @@ export class Register {
   hidePassword = true;
   hideConfirmPassword = true;
   acceptTerms = false;
+  showTermsModal = false;
 
   isLoading = false;
   successMessage = '';
   errorMessage = '';
+  private redirectTimer?: ReturnType<typeof setTimeout>;
 
   constructor(
     private authService: AuthService,
     private router: Router
   ) {}
 
-  onRegister() {
-
+  onRegister(): void {
     this.successMessage = '';
     this.errorMessage = '';
+
+    const cleanName = this.fullName.trim();
+    const cleanEmail = this.email.trim().toLowerCase();
+    const cleanPhone = this.phone.trim();
+
+    if (cleanName.length < 3 || cleanName.length > 100) {
+      this.errorMessage = 'Name must be between 3 and 100 characters';
+      return;
+    }
+
+    if (this.password.length < 6 || this.password.length > 72) {
+      this.errorMessage = 'Password must be between 6 and 72 characters';
+      return;
+    }
 
     if (this.password !== this.confirmPassword) {
       this.errorMessage = 'Passwords do not match';
@@ -67,36 +81,32 @@ export class Register {
     this.isLoading = true;
 
     const registerData = {
-      fullName: this.fullName.trim(),
-      email: this.email.trim(),
-      phone: this.phone.trim(),
+      fullName: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
       password: this.password
     };
 
     this.authService.register(registerData).subscribe({
       next: (response: any) => {
-
         this.isLoading = false;
+        this.successMessage = response.message || 'Account created successfully';
 
-        this.successMessage = response.message;
-
-        console.log('Registration successful:', response);
-
-        setTimeout(() => {
+        this.redirectTimer = setTimeout(() => {
           this.router.navigate(['/login']);
-        }, 1500);
-
+        }, 1200);
       },
-
       error: (error) => {
-
         this.isLoading = false;
-
         this.errorMessage =
           error.error?.message || 'Registration failed. Please try again.';
-
-        console.error('Registration error:', error);
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    if (this.redirectTimer) {
+      clearTimeout(this.redirectTimer);
+    }
   }
 }

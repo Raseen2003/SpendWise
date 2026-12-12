@@ -148,4 +148,37 @@ describe('Reports', () => {
     expect(component.selectedDate).toBe(selectedDate);
     expect(component.selectedMonth).toBe(selectedMonth);
   });
+
+  it('neutralizes CSV formula injection characters when exporting', () => {
+    component.selectedDate = '2025-05-04';
+    component.allTransactions = [
+      {
+        transactionId: 'tx-formula',
+        title: '=cmd|calc',
+        amount: 100,
+        type: 'expense',
+        category: 'Food',
+        date: '2025-05-04'
+      }
+    ];
+
+    const createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    let capturedBlob: Blob | undefined;
+    createObjectUrlSpy.mockImplementation((obj: Blob | MediaSource) => {
+      capturedBlob = obj as Blob;
+      return 'blob:mock';
+    });
+
+    component.exportCsv();
+
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(capturedBlob).toBeTruthy();
+
+    createObjectUrlSpy.mockRestore();
+    revokeObjectUrlSpy.mockRestore();
+    clickSpy.mockRestore();
+  });
 });

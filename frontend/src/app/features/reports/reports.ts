@@ -1,9 +1,11 @@
 
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { AuthService } from '../../core/services/auth';
+import { environment } from '../../../environments/environment';
 
 interface Transaction {
   transactionId: string;
@@ -30,8 +32,7 @@ interface CategorySummary {
 })
 export class Reports implements OnInit {
 
-  private readonly apiUrl =
-    'https://spendwise-backend-bi6c.onrender.com/api/transactions';
+  private readonly apiUrl = `${environment.apiBaseUrl}/transactions`;
 
   isDarkMode = false;
   isLoading = true;
@@ -59,20 +60,22 @@ export class Reports implements OnInit {
 
   constructor(
     private http: HttpClient,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private authService: AuthService,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
     this.isDarkMode =
       localStorage.getItem('spendwise-theme') === 'dark';
 
-    this.loadTransactions();
-  }
+    if (!this.authService.getToken()) {
+      this.authService.clearSession();
+      this.router.navigate(['/login']);
+      return;
+    }
 
-  private getAuthHeaders(): HttpHeaders {
-    return new HttpHeaders({
-      Authorization: `Bearer ${localStorage.getItem('token')}`
-    });
+    this.loadTransactions();
   }
 
   private localDate(date: Date): string {
@@ -107,9 +110,7 @@ export class Reports implements OnInit {
     this.isLoading = true;
     this.errorMessage = '';
 
-    this.http.get<any>(this.apiUrl, {
-      headers: this.getAuthHeaders()
-    }).subscribe({
+    this.http.get<any>(this.apiUrl).subscribe({
       next: response => {
         this.allTransactions = (
           response.transactions || []
@@ -131,9 +132,7 @@ export class Reports implements OnInit {
         this.cdr.detectChanges();
 
         if (error.status === 401) {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-          window.location.href = '/login';
+          this.authService.logout(true);
         }
       }
     });
@@ -443,5 +442,42 @@ get localMonthForInput(): string {
       'en-IN',
       { month: 'long' }
     );
+  }
+
+  private sanitizeCsvCell(value: string | number): string {
+    const raw = String(value ?? '');
+    const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${neutralized.replace(/"/g, '""')}"`;
+  }
+
+  exportCsv(): void {
+    const rows = this.reportType === 'daily'
+      ? this.dailyTransactions
+      : this.monthlyTransactions;
+
+    if (rows.length === 0) {
+      return;
+    }
+
+    const header = ['Date', 'Title', 'Category', 'Type', 'Amount'];
+    const csvLines = [
+      header.join(','),
+      ...rows.map((tx) => [
+        this.sanitizeCsvCell(this.transactionDate(tx.date)),
+        this.sanitizeCsvCell(tx.title),
+        this.sanitizeCsvCell(tx.category),
+        this.sanitizeCsvCell(tx.type),
+        this.sanitizeCsvCell(tx.amount)
+      ].join(','))
+    ];
+
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const period = this.reportType === 'daily' ? this.selectedDate : this.selectedMonth;
+    link.href = url;
+    link.download = `spendwise-${this.reportType}-${period}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 }

@@ -1,14 +1,14 @@
-
 const mongoose = require('mongoose');
-const { v4: uuidv4 } = require("uuid");
+const { v4: uuidv4 } = require('uuid');
 
 const userSchema = new mongoose.Schema(
-    
   {
-  userId: {
-  type: String,
-    default: uuidv4,
-},
+    userId: {
+      type: String,
+      default: uuidv4,
+      unique: true,
+      index: true
+    },
     fullName: {
       type: String,
       required: true,
@@ -16,27 +16,25 @@ const userSchema = new mongoose.Schema(
       minlength: 3,
       maxlength: 100
     },
-
     email: {
       type: String,
       required: true,
       unique: true,
       lowercase: true,
-      trim: true
+      trim: true,
+      maxlength: 254
     },
-
     phone: {
       type: String,
       trim: true,
+      maxlength: 20,
       default: null
     },
-
     password: {
       type: String,
       required: true,
       select: false
     },
-
     isActive: {
       type: Boolean,
       default: true

@@ -46,7 +46,7 @@
 
     <div class="sidebar-bottom">
 
-      <button class="nav-item" type="button">
+      <button class="nav-item" type="button" (click)="openProfileEditor('security')">
         <mat-icon>settings</mat-icon>
         <span>Settings</span>
       </button>
@@ -71,7 +71,7 @@
     <header class="topbar">
 
       <div>
-        <h2>Dashboard</h2>
+        <h2>{{ activeSection === 'transactions' ? 'Transactions' : activeSection === 'budgets' ? 'Budgets' : 'Dashboard' }}</h2>
         <p>Welcome back, {{ userName }}! Here's your financial overview.</p>
       </div>
 
@@ -88,9 +88,33 @@
           </mat-icon>
         </button>
 
-        <button mat-icon-button type="button" aria-label="Notifications">
-          <mat-icon>notifications_none</mat-icon>
-        </button>
+        <div class="notifications-wrapper">
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Notifications"
+            (click)="toggleNotifications()"
+          >
+            <mat-icon>{{ hasAlertNotifications ? 'notifications_active' : 'notifications_none' }}</mat-icon>
+          </button>
+
+          @if (isNotificationsOpen) {
+            <div class="notifications-popover" role="region" aria-label="Notifications">
+              <div class="notifications-header">
+                <strong>Alerts &amp; Insights</strong>
+                <button type="button" (click)="isNotificationsOpen = false" aria-label="Close notifications">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </div>
+              @for (item of notifications; track item.id) {
+                <div class="notification-item" [ngClass]="item.severity">
+                  <strong>{{ item.title }}</strong>
+                  <p>{{ item.detail }}</p>
+                </div>
+              }
+            </div>
+          }
+        </div>
 
         <button
           type="button"
@@ -309,11 +333,184 @@
                   {{ transaction.type === 'income' ? '+' : '−' }}
                   {{ transaction.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
                 </strong>
+                <div class="tx-row-actions">
+                  <button type="button" class="tx-action-btn" (click)="openEditDrawer(transaction)" aria-label="Edit transaction">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                  <button type="button" class="tx-action-btn danger" (click)="deleteTransaction(transaction)" aria-label="Delete transaction">
+                    <mat-icon>delete_outline</mat-icon>
+                  </button>
+                </div>
               </div>
             }
           }
         </div>
       </section>
+
+      @if (activeSection === 'transactions') {
+        <section class="transactions-card all-transactions-section" aria-label="All transactions">
+          <div class="transactions-header">
+            <div>
+              <h3>All Transactions</h3>
+              <p>Search, filter, edit, or delete your recorded transactions.</p>
+            </div>
+            <button class="view-all-btn" type="button" (click)="openExpenseDrawer()">
+              Add Transaction
+              <mat-icon>add</mat-icon>
+            </button>
+          </div>
+
+          <div class="tx-filters-bar">
+            <input
+              type="text"
+              class="tx-search-input"
+              placeholder="Search by title, category, or note..."
+              [(ngModel)]="txSearchQuery"
+              aria-label="Search transactions"
+            />
+            <select [(ngModel)]="txTypeFilter" aria-label="Filter by type">
+              <option value="all">All Types</option>
+              <option value="expense">Expenses</option>
+              <option value="income">Income</option>
+            </select>
+            <select [(ngModel)]="txCategoryFilter" aria-label="Filter by category">
+              <option value="all">All Categories</option>
+              @for (category of categories; track category) {
+                <option [value]="category">{{ category }}</option>
+              }
+            </select>
+            <input type="date" [(ngModel)]="txStartDate" [max]="todayDate" aria-label="Start date" />
+            <input type="date" [(ngModel)]="txEndDate" [max]="todayDate" aria-label="End date" />
+            <button type="button" class="tx-clear-btn" (click)="clearTransactionFilters()">Clear</button>
+          </div>
+
+          <div class="transactions-table-wrapper">
+            <table class="transactions-table">
+              <thead>
+                <tr>
+                  <th>Transaction</th>
+                  <th>Category</th>
+                  <th>Date</th>
+                  <th>Note</th>
+                  <th class="amount-heading">Amount</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (isLoading) {
+                  <tr>
+                    <td colspan="6" class="empty-transactions">Loading transactions...</td>
+                  </tr>
+                } @else if (filteredTransactions.length === 0) {
+                  <tr>
+                    <td colspan="6" class="empty-transactions">No matching transactions found.</td>
+                  </tr>
+                } @else {
+                  @for (transaction of filteredTransactions; track transaction.transactionId) {
+                    <tr>
+                      <td>
+                        <div class="transaction-name">
+                          <span class="transaction-icon" [ngClass]="transaction.type === 'income' ? 'salary' : 'shopping'">
+                            <mat-icon>{{ categoryIcons[transaction.category] || 'category' }}</mat-icon>
+                          </span>
+                          <strong>{{ transaction.title }}</strong>
+                        </div>
+                      </td>
+                      <td><span class="category-label">{{ transaction.category }}</span></td>
+                      <td class="transaction-date">{{ transaction.date | date:'dd MMM yyyy' }}</td>
+                      <td class="tx-note-cell">{{ transaction.note || '—' }}</td>
+                      <td
+                        class="transaction-amount"
+                        [class.income-amount]="transaction.type === 'income'"
+                        [class.expense-amount]="transaction.type === 'expense'"
+                      >
+                        {{ transaction.type === 'income' ? '+' : '-' }}
+                        {{ transaction.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+                      </td>
+                      <td>
+                        <div class="tx-row-actions">
+                          <button type="button" class="tx-action-btn" (click)="openEditDrawer(transaction)" aria-label="Edit transaction">
+                            <mat-icon>edit</mat-icon>
+                          </button>
+                          <button type="button" class="tx-action-btn danger" (click)="deleteTransaction(transaction)" aria-label="Delete transaction">
+                            <mat-icon>delete_outline</mat-icon>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      } @else if (activeSection === 'budgets') {
+        <section class="transactions-card budgets-section" aria-label="Monthly budgets">
+          <div class="transactions-header">
+            <div>
+              <h3>Monthly Category Budgets</h3>
+              <p>Set monthly spending limits per category and track progress for {{ currentMonthKey }}.</p>
+            </div>
+            <div class="budget-summary-pill">
+              Total Budget: <strong>{{ totalMonthlyBudget | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+            </div>
+          </div>
+
+          @if (budgetSavedMessage) {
+            <p class="profile-status success" role="status">{{ budgetSavedMessage }}</p>
+          }
+
+          <div class="budgets-grid">
+            @for (item of budgetProgressList; track item.category) {
+              <div class="budget-card" [ngClass]="item.status">
+                <div class="budget-card-top">
+                  <div class="budget-cat-label">
+                    <mat-icon>{{ categoryIcons[item.category] || 'category' }}</mat-icon>
+                    <strong>{{ item.category }}</strong>
+                  </div>
+                  @if (item.limit > 0) {
+                    <span class="budget-badge" [ngClass]="item.status">
+                      {{ item.status === 'over' ? 'Over budget' : item.status === 'warning' ? 'Near limit' : 'On track' }}
+                    </span>
+                  }
+                </div>
+
+                <div class="budget-input-row">
+                  <label [for]="'budget-' + item.category">Monthly limit (₹)</label>
+                  <input
+                    [id]="'budget-' + item.category"
+                    type="number"
+                    min="0"
+                    step="100"
+                    placeholder="No limit"
+                    [(ngModel)]="budgetDrafts[item.category]"
+                  />
+                </div>
+
+                <div class="budget-stats">
+                  <span>Spent: <strong>{{ item.spent | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong></span>
+                  @if (item.limit > 0) {
+                    <span>
+                      {{ item.remaining >= 0 ? 'Remaining:' : 'Over by:' }}
+                      <strong>{{ (item.remaining >= 0 ? item.remaining : -item.remaining) | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+                    </span>
+                  }
+                </div>
+
+                @if (item.limit > 0) {
+                  <div class="daily-progress-track">
+                    <div class="daily-progress-fill" [style.width.%]="item.percentage"></div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="budget-actions">
+            <button type="button" class="save-btn" (click)="saveBudgets()">Save Monthly Budgets</button>
+          </div>
+        </section>
+      } @else {
 
       <div class="section-heading">
         <div>
@@ -337,9 +534,9 @@
                 <mat-icon>{{ card.icon }}</mat-icon>
               </span>
 
-              <button mat-icon-button type="button" aria-label="More information">
+              <a mat-icon-button routerLink="/reports" aria-label="View detailed reports">
                 <mat-icon>more_horiz</mat-icon>
-              </button>
+              </a>
             </div>
 
             <p class="summary-label">{{ card.title }}</p>
@@ -396,6 +593,7 @@
       <input
         type="date"
         [ngModel]="selectedDate"
+        [max]="todayDate"
         (ngModelChange)="onDailyDateChange($event)"
         aria-label="Select expense date"
       />
@@ -547,6 +745,15 @@
             − {{ transaction.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
           </strong>
 
+          <div class="tx-row-actions">
+            <button type="button" class="tx-action-btn" (click)="openEditDrawer(transaction)" aria-label="Edit transaction">
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button type="button" class="tx-action-btn danger" (click)="deleteTransaction(transaction)" aria-label="Delete transaction">
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </div>
+
         </div>
 
       }
@@ -566,10 +773,10 @@
             <p>Your latest income and expenses</p>
           </div>
 
-          <button class="view-all-btn" type="button">
+          <a class="view-all-btn" routerLink="/transactions">
             View All
             <mat-icon>arrow_forward</mat-icon>
-          </button>
+          </a>
         </div>
 
         <div class="transactions-table-wrapper">
@@ -582,7 +789,7 @@
                 <th>Category</th>
                 <th>Date</th>
                 <th class="amount-heading">Amount</th>
-                <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
 
@@ -636,9 +843,14 @@
                     </td>
 
                     <td>
-                      <span class="status-badge completed">
-                        Completed
-                      </span>
+                      <div class="tx-row-actions">
+                        <button type="button" class="tx-action-btn" (click)="openEditDrawer(transaction)" aria-label="Edit transaction">
+                          <mat-icon>edit</mat-icon>
+                        </button>
+                        <button type="button" class="tx-action-btn danger" (click)="deleteTransaction(transaction)" aria-label="Delete transaction">
+                          <mat-icon>delete_outline</mat-icon>
+                        </button>
+                      </div>
                     </td>
 
                   </tr>
@@ -669,6 +881,7 @@
         </div>
 
       </div>
+      }
     </section>
 
   </main>
@@ -738,62 +951,150 @@
       <header class="profile-dialog-header">
         <div>
           <span>ACCOUNT</span>
-          <h2 id="profile-dialog-title">Edit profile</h2>
+          <h2 id="profile-dialog-title">Account &amp; Settings</h2>
         </div>
         <button type="button" (click)="closeProfileEditor()" aria-label="Close profile editor">
           <mat-icon>close</mat-icon>
         </button>
       </header>
 
-      @if (isProfileLoading) {
-        <p class="profile-status" role="status">Loading your profile...</p>
-      }
+      <div class="profile-tabs" role="tablist">
+        <button
+          type="button"
+          [class.active]="profileTab === 'profile'"
+          (click)="profileTab = 'profile'"
+        >
+          Profile
+        </button>
+        <button
+          type="button"
+          [class.active]="profileTab === 'security'"
+          (click)="profileTab = 'security'"
+        >
+          Password &amp; Security
+        </button>
+      </div>
 
-      <form #profileFormRef="ngForm" (ngSubmit)="saveProfile()">
-        <fieldset [disabled]="isProfileLoading || isProfileSaving">
-          <label for="profile-full-name">Full name</label>
+      @if (profileTab === 'profile') {
+        @if (isProfileLoading) {
+          <p class="profile-status" role="status">Loading your profile...</p>
+        }
+
+        <form #profileFormRef="ngForm" (ngSubmit)="saveProfile()">
+          <fieldset [disabled]="isProfileLoading || isProfileSaving">
+            <label for="profile-full-name">Full name</label>
+            <input
+              id="profile-full-name"
+              type="text"
+              name="fullName"
+              [(ngModel)]="profileForm.fullName"
+              minlength="3"
+              maxlength="100"
+              autocomplete="name"
+              required
+            />
+
+            <label for="profile-email">Email address</label>
+            <input id="profile-email" type="email" [value]="profileEmail" readonly />
+            <small class="profile-hint">Email is used to sign in and cannot be changed here.</small>
+
+            <label for="profile-phone">Phone number</label>
+            <input
+              id="profile-phone"
+              type="tel"
+              name="phone"
+              [(ngModel)]="profileForm.phone"
+              maxlength="20"
+              autocomplete="tel"
+              placeholder="Add a phone number"
+            />
+          </fieldset>
+
+          @if (profileError) {
+            <p class="profile-status error" role="alert">{{ profileError }}</p>
+          }
+          @if (profileSuccess) {
+            <p class="profile-status success" role="status">{{ profileSuccess }}</p>
+          }
+
+          <div class="profile-actions">
+            <button type="button" class="profile-logout" (click)="logout()">Log out</button>
+            <button type="button" class="profile-cancel" (click)="closeProfileEditor()">Cancel</button>
+            <button type="submit" [disabled]="profileFormRef.invalid || isProfileSaving || isProfileLoading">
+              {{ isProfileSaving ? 'Saving...' : 'Save changes' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <form (ngSubmit)="changePassword()" class="security-form">
+          <label for="current-password">Current password</label>
           <input
-            id="profile-full-name"
-            type="text"
-            name="fullName"
-            [(ngModel)]="profileForm.fullName"
-            minlength="3"
-            maxlength="100"
-            autocomplete="name"
+            id="current-password"
+            type="password"
+            name="currentPassword"
+            [(ngModel)]="passwordForm.currentPassword"
             required
           />
 
-          <label for="profile-email">Email address</label>
-          <input id="profile-email" type="email" [value]="profileEmail" readonly />
-          <small class="profile-hint">Email is used to sign in and cannot be changed here.</small>
-
-          <label for="profile-phone">Phone number</label>
+          <label for="new-password">New password</label>
           <input
-            id="profile-phone"
-            type="tel"
-            name="phone"
-            [(ngModel)]="profileForm.phone"
-            maxlength="20"
-            autocomplete="tel"
-            placeholder="Add a phone number"
+            id="new-password"
+            type="password"
+            name="newPassword"
+            [(ngModel)]="passwordForm.newPassword"
+            minlength="6"
+            maxlength="72"
+            required
           />
-        </fieldset>
 
-        @if (profileError) {
-          <p class="profile-status error" role="alert">{{ profileError }}</p>
-        }
-        @if (profileSuccess) {
-          <p class="profile-status success" role="status">{{ profileSuccess }}</p>
-        }
+          <label for="confirm-new-password">Confirm new password</label>
+          <input
+            id="confirm-new-password"
+            type="password"
+            name="confirmNewPassword"
+            [(ngModel)]="passwordForm.confirmNewPassword"
+            minlength="6"
+            maxlength="72"
+            required
+          />
 
-        <div class="profile-actions">
-          <button type="button" class="profile-logout" (click)="logout()">Log out</button>
-          <button type="button" class="profile-cancel" (click)="closeProfileEditor()">Cancel</button>
-          <button type="submit" [disabled]="profileFormRef.invalid || isProfileSaving || isProfileLoading">
-            {{ isProfileSaving ? 'Saving...' : 'Save changes' }}
+          @if (passwordError) {
+            <p class="profile-status error" role="alert">{{ passwordError }}</p>
+          }
+          @if (passwordSuccess) {
+            <p class="profile-status success" role="status">{{ passwordSuccess }}</p>
+          }
+
+          <div class="profile-actions">
+            <button type="submit" [disabled]="isPasswordSaving">
+              {{ isPasswordSaving ? 'Updating...' : 'Update password' }}
+            </button>
+          </div>
+        </form>
+
+        <div class="danger-zone">
+          <h4>Deactivate account</h4>
+          <p>Disables your SpendWise login immediately. Enter your password to confirm.</p>
+          <input
+            type="password"
+            name="deactivatePassword"
+            [(ngModel)]="deactivatePassword"
+            placeholder="Enter password to confirm"
+            aria-label="Password to deactivate account"
+          />
+          @if (deactivateError) {
+            <p class="profile-status error" role="alert">{{ deactivateError }}</p>
+          }
+          <button
+            type="button"
+            class="profile-logout"
+            [disabled]="isDeactivating"
+            (click)="confirmDeactivateAccount()"
+          >
+            {{ isDeactivating ? 'Deactivating...' : 'Deactivate account' }}
           </button>
         </div>
-      </form>
+      }
     </section>
   </div>
 }
@@ -812,8 +1113,8 @@
 
         <div class="drawer-header">
           <div>
-            <h2 id="transaction-drawer-title">Add Transaction</h2>
-            <p>Record your income or expense</p>
+            <h2 id="transaction-drawer-title">{{ editingTransactionId ? 'Edit Transaction' : 'Add Transaction' }}</h2>
+            <p>{{ editingTransactionId ? 'Update your income or expense' : 'Record your income or expense' }}</p>
           </div>
 
           <button
@@ -858,7 +1159,6 @@
                 placeholder="0"
                 inputmode="none"
                 readonly
-                min="1"
                 required
                 aria-label="Transaction amount. Use the on-screen number pad."
               />
@@ -884,7 +1184,9 @@
                 name="amount"
                 [(ngModel)]="transactionForm.amount"
                 placeholder="0"
-                min="1"
+                min="0.01"
+                step="0.01"
+                max="100000000"
                 required
               />
             }
@@ -895,6 +1197,7 @@
             <input
               type="text"
               name="title"
+              maxlength="120"
               [(ngModel)]="transactionForm.title"
               placeholder="e.g. Grocery shopping"
             />
@@ -937,12 +1240,24 @@
               type="date"
               name="date"
               [(ngModel)]="transactionForm.date"
+              [max]="todayDate"
               required
             />
           </div>
 
-          @if (errorMessage) {
-            <p class="empty-transactions">{{ errorMessage }}</p>
+          <div class="form-group">
+            <label>Note <span class="optional">(Optional)</span></label>
+            <textarea
+              name="note"
+              rows="2"
+              maxlength="500"
+              [(ngModel)]="transactionForm.note"
+              placeholder="Add any extra details..."
+            ></textarea>
+          </div>
+
+          @if (drawerError) {
+            <p class="profile-status error" role="alert">{{ drawerError }}</p>
           }
 
           <div class="drawer-actions">
@@ -960,7 +1275,7 @@
               class="save-btn"
               [disabled]="expenseForm.invalid || isSaving"
             >
-              {{ isSaving ? 'Saving...' : 'Save Transaction' }}
+              {{ isSaving ? 'Saving...' : (editingTransactionId ? 'Update Transaction' : 'Save Transaction') }}
             </button>
 
           </div>

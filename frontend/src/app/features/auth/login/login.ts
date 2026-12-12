@@ -33,6 +33,7 @@ export class Login {
 
   hidePassword = true;
   rememberMe = false;
+  showForgotPasswordInfo = false;
 
   isLoading = false;
   errorMessage = '';
@@ -43,11 +44,17 @@ export class Login {
     private router: Router
   ) {}
 
-  onLogin() {
+  toggleForgotPassword(event: Event): void {
+    event.preventDefault();
+    this.showForgotPasswordInfo = !this.showForgotPasswordInfo;
+  }
+
+  onLogin(): void {
     this.errorMessage = '';
     this.successMessage = '';
 
-    if (!this.email || !this.password) {
+    const normalizedEmail = this.email.trim().toLowerCase();
+    if (!normalizedEmail || !this.password) {
       this.errorMessage = 'Please enter your email and password';
       return;
     }
@@ -55,31 +62,27 @@ export class Login {
     this.isLoading = true;
 
     this.authService.login({
-      email: this.email.trim(),
-      password: this.password
+      email: normalizedEmail,
+      password: this.password,
+      rememberMe: this.rememberMe
     }).subscribe({
       next: (response: any) => {
         this.isLoading = false;
 
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('user', JSON.stringify(response.user));
+        if (response?.token) {
+          localStorage.setItem('token', response.token);
+        }
+        if (response?.user) {
+          localStorage.setItem('user', JSON.stringify(response.user));
+        }
 
-    this.successMessage = 'Login successful!';
-
-console.log('Login successful:', response);
-
-// Navigate to dashboard after successful login
-this.router.navigate(['/dashboard']);
-
-        // Dashboard navigation will be added after creating the dashboard.
+        this.successMessage = 'Login successful!';
+        this.router.navigate(['/dashboard']);
       },
       error: (error) => {
         this.isLoading = false;
-
         this.errorMessage =
           error.error?.message || 'Login failed. Please try again.';
-
-        console.error('Login error:', error);
       }
     });
   }

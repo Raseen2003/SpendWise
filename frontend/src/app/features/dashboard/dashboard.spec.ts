@@ -160,4 +160,58 @@ describe('Dashboard', () => {
 
     expect(component.todayExpenseTotal).toBe(75);
   });
+
+  it('filters transactions by search query, type, category, and date range', () => {
+    component.allTransactions = [
+      {
+        transactionId: 'tx-1',
+        title: 'Groceries',
+        amount: 250,
+        type: 'expense',
+        category: 'Food',
+        date: '2026-12-10',
+        note: 'Supermarket'
+      },
+      {
+        transactionId: 'tx-2',
+        title: 'Salary',
+        amount: 5000,
+        type: 'income',
+        category: 'Salary',
+        date: '2026-12-01'
+      }
+    ];
+
+    component.txSearchQuery = 'supermarket';
+    expect(component.filteredTransactions.map(t => t.transactionId)).toEqual(['tx-1']);
+
+    component.txSearchQuery = '';
+    component.txTypeFilter = 'income';
+    expect(component.filteredTransactions.map(t => t.transactionId)).toEqual(['tx-2']);
+
+    component.clearTransactionFilters();
+    expect(component.filteredTransactions).toHaveLength(2);
+  });
+
+  it('populates edit drawer and resets drawer state on openExpenseDrawer', () => {
+    component.openEditDrawer({
+      transactionId: 'tx-1',
+      title: 'Lunch',
+      amount: 120,
+      type: 'expense',
+      category: 'Food',
+      date: '2026-12-12T00:00:00.000Z',
+      note: 'With team'
+    });
+
+    expect(component.editingTransactionId).toBe('tx-1');
+    expect(component.transactionForm.title).toBe('Lunch');
+    expect(component.transactionForm.note).toBe('With team');
+    expect(component.transactionForm.date).toBe('2026-12-12');
+
+    component.openExpenseDrawer();
+    expect(component.editingTransactionId).toBeNull();
+    expect(component.transactionForm.title).toBe('');
+    expect(component.transactionForm.date).toBe(component.todayDate);
+  });
 });

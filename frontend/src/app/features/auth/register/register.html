@@ -81,6 +81,7 @@
             [(ngModel)]="fullName"
             required
             minlength="3"
+            maxlength="100"
             #nameInput="ngModel"
           />
 
@@ -122,6 +123,7 @@
             type="tel"
             name="phone"
             placeholder="Enter your phone number"
+            maxlength="20"
             [(ngModel)]="phone"
           />
         </mat-form-field>
@@ -140,6 +142,7 @@
             [(ngModel)]="password"
             required
             minlength="6"
+            maxlength="72"
             #passwordInput="ngModel"
           />
 
@@ -197,9 +200,43 @@
             [(ngModel)]="acceptTerms"
             name="acceptTerms"
           >
-            I agree to the Terms and Conditions
+            I agree to the
           </mat-checkbox>
+          <button
+            type="button"
+            class="terms-link-btn"
+            (click)="showTermsModal = true"
+          >
+            Terms and Conditions
+          </button>
         </div>
+
+        @if (showTermsModal) {
+          <div class="terms-overlay" (click)="showTermsModal = false">
+            <div
+              class="terms-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="terms-title"
+              (click)="$event.stopPropagation()"
+            >
+              <h3 id="terms-title">SpendWise Terms &amp; Conditions</h3>
+              <p>
+                SpendWise stores your account profile and financial transactions securely to provide personal expense tracking and reporting. You are responsible for keeping your password confidential and verifying your financial entries.
+              </p>
+              <div class="terms-actions">
+                <button type="button" (click)="showTermsModal = false">Close</button>
+                <button
+                  type="button"
+                  class="primary"
+                  (click)="acceptTerms = true; showTermsModal = false"
+                >
+                  Accept
+                </button>
+              </div>
+            </div>
+          </div>
+        }
 
         <!-- Register Button -->
       <button

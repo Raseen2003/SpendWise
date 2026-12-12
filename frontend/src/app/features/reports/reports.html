@@ -12,6 +12,17 @@
       <p>Understand your spending and progress.</p>
     </div>
 
+    <button
+      class="export-button"
+      type="button"
+      (click)="exportCsv()"
+      [disabled]="isLoading || (reportType === 'daily' ? dailyTransactions.length === 0 : monthlyTransactions.length === 0)"
+      aria-label="Export report as CSV"
+    >
+      <mat-icon>download</mat-icon>
+      <span>Export CSV</span>
+    </button>
+
     <button class="theme-button" (click)="toggleTheme()" type="button"
       [attr.aria-label]="isDarkMode ? 'Light theme' : 'Dark theme'">
       <mat-icon>{{ isDarkMode ? 'light_mode' : 'dark_mode' }}</mat-icon>

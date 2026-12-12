@@ -1,22 +1,38 @@
-
 const express = require('express');
-const { body, validationResult } = require('express-validator');
+const { rateLimit } = require('express-rate-limit');
+const { body } = require('express-validator');
 
 const {
   registerUser,
   loginUser,
-  updateProfile
+  updateProfile,
+  changePassword,
+  deactivateAccount
 } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
+const { handleValidationErrors } = require('../middleware/validate');
 
 const router = express.Router();
+
+const authAttemptLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many authentication attempts. Please try again in 15 minutes.'
+  }
+});
 
 // REGISTER API
 router.post(
   '/register',
-
+  authAttemptLimiter,
   [
     body('fullName')
+      .isString()
+      .withMessage('Full name must be a string')
       .trim()
       .notEmpty()
       .withMessage('Full name is required')
@@ -24,42 +40,63 @@ router.post(
       .withMessage('Name must be between 3 and 100 characters'),
 
     body('email')
+      .isString()
+      .withMessage('Email must be a string')
       .trim()
+      .isLength({ max: 254 })
+      .withMessage('Email address is too long')
       .isEmail()
-      .withMessage('Enter a valid email address')
-      .normalizeEmail(),
+      .withMessage('Enter a valid email address'),
 
     body('password')
       .isString()
-      .isLength({ min: 6 })
-      .withMessage('Password must contain at least 6 characters'),
+      .withMessage('Password must be a string')
+      .isLength({ min: 6, max: 72 })
+      .withMessage('Password must be between 6 and 72 characters'),
 
     body('phone')
       .optional({ values: 'falsy' })
-      .isString() 
+      .isString()
       .withMessage('Phone must be a string')
+      .trim()
+      .isLength({ max: 20 })
+      .withMessage('Phone number must be 20 characters or fewer')
   ],
-
-  (req, res, next) => {
-    const errors = validationResult(req);
-
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        errors: errors.array()
-      });
-    }
-
-    next();
-  },
-
+  handleValidationErrors,
   registerUser
 );
 
-
 // LOGIN API
-router.post('/login', loginUser);
+router.post(
+  '/login',
+  authAttemptLimiter,
+  [
+    body('email')
+      .isString()
+      .withMessage('Email is required')
+      .trim()
+      .isLength({ max: 254 })
+      .withMessage('Email address is too long')
+      .isEmail()
+      .withMessage('Enter a valid email address'),
+
+    body('password')
+      .isString()
+      .withMessage('Password is required')
+      .notEmpty()
+      .withMessage('Password is required')
+      .isLength({ max: 128 })
+      .withMessage('Password is too long'),
+
+    body('rememberMe')
+      .optional()
+      .isBoolean()
+      .withMessage('rememberMe must be a boolean')
+  ],
+  handleValidationErrors,
+  loginUser
+);
+
 // GET LOGGED-IN USER
 router.get('/me', protect, (req, res) => {
   res.status(200).json({
@@ -73,11 +110,14 @@ router.get('/me', protect, (req, res) => {
   });
 });
 
+// UPDATE LOGGED-IN USER PROFILE
 router.patch(
   '/me',
   protect,
   [
     body('fullName')
+      .isString()
+      .withMessage('Full name must be a string')
       .trim()
       .notEmpty()
       .withMessage('Full name is required')
@@ -85,23 +125,48 @@ router.patch(
       .withMessage('Name must be between 3 and 100 characters'),
     body('phone')
       .optional({ nullable: true })
+      .isString()
+      .withMessage('Phone must be a string')
       .trim()
       .isLength({ max: 20 })
       .withMessage('Phone number must be 20 characters or fewer')
   ],
-  (req, res, next) => {
-    const errors = validationResult(req);
-
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        errors: errors.array()
-      });
-    }
-
-    next();
-  },
+  handleValidationErrors,
   updateProfile
 );
+
+// CHANGE PASSWORD
+router.post(
+  '/change-password',
+  protect,
+  [
+    body('currentPassword')
+      .isString()
+      .notEmpty()
+      .withMessage('Current password is required')
+      .isLength({ max: 128 }),
+    body('newPassword')
+      .isString()
+      .isLength({ min: 6, max: 72 })
+      .withMessage('New password must be between 6 and 72 characters')
+  ],
+  handleValidationErrors,
+  changePassword
+);
+
+// DEACTIVATE ACCOUNT
+router.delete(
+  '/me',
+  protect,
+  [
+    body('password')
+      .isString()
+      .notEmpty()
+      .withMessage('Password is required to deactivate account')
+      .isLength({ max: 128 })
+  ],
+  handleValidationErrors,
+  deactivateAccount
+);
+
 module.exports = router;

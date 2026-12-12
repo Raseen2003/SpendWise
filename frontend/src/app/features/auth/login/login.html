@@ -101,8 +101,20 @@
         <!-- Password -->
         <div class="password-label">
           <label>Password</label>
-          <a href="javascript:void(0)">Forgot password?</a>
+          <button
+            type="button"
+            class="forgot-password-btn"
+            (click)="toggleForgotPassword($event)"
+          >
+            Forgot password?
+          </button>
         </div>
+
+        @if (showForgotPasswordInfo) {
+          <div class="info-message" role="status">
+            Self-service email password reset is not configured yet. Once signed in, you can update your password anytime from Account Settings.
+          </div>
+        }
 
         <mat-form-field appearance="outline" class="full-width">
           <mat-icon matPrefix>lock_outline</mat-icon>

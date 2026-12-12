@@ -1,4 +1,3 @@
-
 import {
   Component,
   OnInit,
@@ -10,8 +9,9 @@ import {
 
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,6 +26,9 @@ import {
   Legend,
   Title
 } from 'chart.js';
+
+import { AuthService } from '../../core/services/auth';
+import { environment } from '../../../environments/environment';
 
 Chart.register(
   BarController,
@@ -54,6 +57,22 @@ interface UserProfile {
   phone: string | null;
 }
 
+interface BudgetProgressItem {
+  category: string;
+  limit: number;
+  spent: number;
+  percentage: number;
+  remaining: number;
+  status: 'ok' | 'warning' | 'over';
+}
+
+interface NotificationItem {
+  id: string;
+  title: string;
+  detail: string;
+  severity: 'info' | 'warning' | 'danger';
+}
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -70,24 +89,34 @@ interface UserProfile {
 })
 export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
-  private readonly apiUrl = 'https://spendwise-backend-bi6c.onrender.com/api/transactions';
-  private readonly profileApiUrl = 'https://spendwise-backend-bi6c.onrender.com/api/auth/me';
+  private readonly apiUrl = `${environment.apiBaseUrl}/transactions`;
+  private readonly profileApiUrl = `${environment.apiBaseUrl}/auth/me`;
+  private routeDataSub?: Subscription;
 
   constructor(
     private router: Router,
     private route: ActivatedRoute,
     private http: HttpClient,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private authService: AuthService
   ) {}
+
+  // Active section driven by route data ('overview' | 'transactions' | 'budgets')
+  activeSection: 'overview' | 'transactions' | 'budgets' = 'overview';
 
   // General dashboard
   isDarkMode = false;
   userName = 'User';
+  private currentUserId = '';
 
   isLoading = true;
   isSaving = false;
   errorMessage = '';
+  drawerError = '';
+
+  // Profile & Account Settings modal
   isProfileOpen = false;
+  profileTab: 'profile' | 'security' = 'profile';
   isProfileLoading = false;
   isProfileSaving = false;
   profileError = '';
@@ -95,16 +124,32 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   profileEmail = '';
   profileForm = { fullName: '', phone: '' };
 
+  passwordForm = {
+    currentPassword: '',
+    newPassword: '',
+    confirmNewPassword: ''
+  };
+  isPasswordSaving = false;
+  passwordError = '';
+  passwordSuccess = '';
+
+  deactivatePassword = '';
+  isDeactivating = false;
+  deactivateError = '';
+
+  // Notifications popover
+  isNotificationsOpen = false;
+
   // Chart
   private incomeExpenseChart?: Chart;
-
   private chartLabels: string[] = [];
   private incomeChartData: number[] = [];
   private expenseChartData: number[] = [];
 
-  // Expense drawer
+  // Expense drawer (Add / Edit)
   isExpenseDrawerOpen = false;
   isMobileViewport = false;
+  editingTransactionId: string | null = null;
 
   transactionType: 'expense' | 'income' = 'expense';
 
@@ -118,6 +163,17 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     'Education',
     'Salary',
     'Freelance',
+    'Other'
+  ];
+
+  readonly expenseBudgetCategories = [
+    'Food',
+    'Shopping',
+    'Transport',
+    'Bills',
+    'Entertainment',
+    'Health',
+    'Education',
     'Other'
   ];
 
@@ -138,8 +194,21 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     amount: null as number | string | null,
     title: '',
     category: '',
-    date: this.getLocalDateString(new Date())
+    date: this.getLocalDateString(new Date()),
+    note: ''
   };
+
+  // Transactions view filters
+  txSearchQuery = '';
+  txTypeFilter: 'all' | 'income' | 'expense' = 'all';
+  txCategoryFilter = 'all';
+  txStartDate = '';
+  txEndDate = '';
+
+  // Monthly category budgets (stored per user in localStorage)
+  budgets: Record<string, number> = {};
+  budgetDrafts: Record<string, number | string> = {};
+  budgetSavedMessage = '';
 
   // Sidebar navigation
   navigationItems = [
@@ -212,11 +281,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   // ==========================================
 
   allTransactions: Transaction[] = [];
-
   selectedDate = this.getLocalDateString(new Date());
-
   dailyExpenses: Transaction[] = [];
-
   dailyTotal = 0;
 
   dailyCategoryBreakdown: Array<{
@@ -302,6 +368,141 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       : 0;
   }
 
+  get filteredTransactions(): Transaction[] {
+    const query = this.txSearchQuery.trim().toLowerCase();
+
+    return this.allTransactions.filter(tx => {
+      if (this.txTypeFilter !== 'all' && tx.type !== this.txTypeFilter) {
+        return false;
+      }
+      if (this.txCategoryFilter !== 'all' && tx.category !== this.txCategoryFilter) {
+        return false;
+      }
+
+      const txDate = this.getTransactionDateString(tx.date);
+      if (this.txStartDate && txDate < this.txStartDate) {
+        return false;
+      }
+      if (this.txEndDate && txDate > this.txEndDate) {
+        return false;
+      }
+
+      if (query) {
+        const hay = `${tx.title} ${tx.category} ${tx.note || ''}`.toLowerCase();
+        if (!hay.includes(query)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }
+
+  get currentMonthKey(): string {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  get currentMonthCategorySpending(): Record<string, number> {
+    const monthPrefix = this.currentMonthKey;
+    const totals: Record<string, number> = {};
+
+    this.allTransactions.forEach(tx => {
+      if (tx.type !== 'expense') {
+        return;
+      }
+      const dateStr = this.getTransactionDateString(tx.date);
+      if (!dateStr.startsWith(monthPrefix)) {
+        return;
+      }
+      const cat = tx.category || 'Other';
+      totals[cat] = (totals[cat] || 0) + Number(tx.amount);
+    });
+
+    return totals;
+  }
+
+  get budgetProgressList(): BudgetProgressItem[] {
+    const spentByCategory = this.currentMonthCategorySpending;
+
+    return this.expenseBudgetCategories.map(category => {
+      const limit = Number(this.budgets[category] || 0);
+      const spent = spentByCategory[category] || 0;
+      const percentage = limit > 0 ? (spent / limit) * 100 : 0;
+      const status: 'ok' | 'warning' | 'over' =
+        limit > 0 && spent > limit
+          ? 'over'
+          : limit > 0 && percentage >= 80
+            ? 'warning'
+            : 'ok';
+
+      return {
+        category,
+        limit,
+        spent,
+        percentage: Math.min(percentage, 100),
+        remaining: limit - spent,
+        status
+      };
+    });
+  }
+
+  get totalMonthlyBudget(): number {
+    return this.expenseBudgetCategories.reduce(
+      (sum, category) => sum + Number(this.budgets[category] || 0),
+      0
+    );
+  }
+
+  get notifications(): NotificationItem[] {
+    const items: NotificationItem[] = [];
+
+    this.budgetProgressList.forEach(item => {
+      if (item.limit <= 0) {
+        return;
+      }
+      if (item.status === 'over') {
+        items.push({
+          id: `over-${item.category}`,
+          title: `${item.category} budget exceeded`,
+          detail: `Spent ₹${item.spent.toLocaleString('en-IN')} of ₹${item.limit.toLocaleString('en-IN')}.`,
+          severity: 'danger'
+        });
+      } else if (item.status === 'warning') {
+        items.push({
+          id: `warn-${item.category}`,
+          title: `${item.category} nearing budget`,
+          detail: `Spent ₹${item.spent.toLocaleString('en-IN')} of ₹${item.limit.toLocaleString('en-IN')}.`,
+          severity: 'warning'
+        });
+      }
+    });
+
+    if (this.summaryCards[2].amount > this.summaryCards[1].amount && this.summaryCards[2].amount > 0) {
+      items.push({
+        id: 'monthly-deficit',
+        title: 'Monthly expenses exceed income',
+        detail: 'Your expenses this month are currently higher than recorded income.',
+        severity: 'warning'
+      });
+    }
+
+    if (items.length === 0) {
+      items.push({
+        id: 'all-good',
+        title: 'Everything looks on track',
+        detail: 'No budget alerts or warnings right now.',
+        severity: 'info'
+      });
+    }
+
+    return items;
+  }
+
+  get hasAlertNotifications(): boolean {
+    return this.notifications.some(n => n.severity !== 'info');
+  }
+
   // Get local date as YYYY-MM-DD
   private getLocalDateString(date: Date): string {
     const year = date.getFullYear();
@@ -317,7 +518,6 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       return '';
     }
 
-    // MongoDB date-only values
     if (/^\d{4}-\d{2}-\d{2}/.test(dateValue)) {
       return dateValue.substring(0, 10);
     }
@@ -337,9 +537,10 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     this.updateMobileViewport();
-    const token = localStorage.getItem('token');
+    const token = this.authService.getToken();
 
     if (!token) {
+      this.authService.clearSession();
       this.router.navigate(['/login']);
       return;
     }
@@ -350,13 +551,31 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       try {
         const userData = JSON.parse(user);
         this.userName = userData.fullName || 'User';
+        this.currentUserId = userData.userId || '';
       } catch {
         this.userName = 'User';
       }
     }
 
+    this.loadBudgets();
+
     const savedTheme = localStorage.getItem('spendwise-theme');
     this.isDarkMode = savedTheme === 'dark';
+
+    this.routeDataSub = this.route.data.subscribe(data => {
+      const section = data['section'];
+      if (section === 'transactions' || section === 'budgets' || section === 'overview') {
+        this.activeSection = section;
+      } else {
+        this.activeSection = 'overview';
+      }
+
+      if (this.activeSection === 'overview') {
+        setTimeout(() => {
+          this.recreateChartIfNeeded();
+        });
+      }
+    });
 
     const queryParams = this.route.snapshot.queryParamMap;
     this.mobileView = queryParams.get('view') === 'activity' ? 'activity' : 'home';
@@ -375,7 +594,9 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    this.createIncomeExpenseChart();
+    if (this.activeSection === 'overview') {
+      this.createIncomeExpenseChart();
+    }
   }
 
   // ==========================================
@@ -383,7 +604,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   // ==========================================
 
   private getAuthHeaders(): HttpHeaders {
-    const token = localStorage.getItem('token');
+    const token = this.authService.getToken();
 
     return new HttpHeaders({
       Authorization: `Bearer ${token}`
@@ -403,13 +624,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private logoutWithoutConfirmation(): void {
-    localStorage.removeItem('token');
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('user');
-    localStorage.removeItem('userName');
-    localStorage.removeItem('userRole');
-
-    this.router.navigate(['/login']);
+    this.authService.logout(true);
   }
 
   // ==========================================
@@ -420,14 +635,21 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.isLoading = true;
     this.errorMessage = '';
 
+    const now = new Date();
+    const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const monthEnd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+    const summaryParams = new HttpParams()
+      .set('startDate', monthStart)
+      .set('endDate', monthEnd);
+
     // Load monthly summary
     this.http.get<any>(
       `${this.apiUrl}/summary`,
-      { headers: this.getAuthHeaders() }
+      { headers: this.getAuthHeaders(), params: summaryParams }
     ).subscribe({
       next: (response) => {
-        console.log('Summary API response:', response);
-
         if (response.success && response.summary) {
           const summary = response.summary;
 
@@ -441,8 +663,6 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       },
 
       error: (error) => {
-        console.error('Summary loading error:', error);
-
         this.errorMessage =
           error.error?.message || 'Unable to load financial summary.';
 
@@ -460,34 +680,21 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       { headers: this.getAuthHeaders() }
     ).subscribe({
       next: (response) => {
-        console.log('Transactions API response:', response);
-
         const transactions: Transaction[] =
           response.transactions || [];
 
         this.allTransactions = transactions;
-
-        // Update recent transactions
         this.setRecentTransactions(transactions);
-
-        // Update daily expense tracker
         this.filterDailyExpenses();
-
-        // Update monthly chart
         this.prepareMonthlyChart(transactions);
 
         this.isLoading = false;
-
         this.updateIncomeExpenseChart();
-
         this.cdr.detectChanges();
       },
 
       error: (error) => {
-        console.error('Transactions loading error:', error);
-
         this.isLoading = false;
-
         this.errorMessage =
           error.error?.message || 'Unable to load transactions.';
 
@@ -505,10 +712,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   // ==========================================
 
   filterDailyExpenses(): void {
-
-    // Get expenses for selected date
     this.dailyExpenses = this.allTransactions.filter(transaction => {
-
       if (transaction.type !== 'expense') {
         return false;
       }
@@ -519,14 +723,12 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       return transactionDate === this.selectedDate;
     });
 
-    // Calculate total daily expenses
     this.dailyTotal = this.dailyExpenses.reduce(
       (total, transaction) =>
         total + Number(transaction.amount),
       0
     );
 
-    // Calculate category-wise spending
     const categoryTotals: Record<string, number> = {};
 
     this.dailyExpenses.forEach(transaction => {
@@ -550,9 +752,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  // Change selected date from date picker
   onDailyDateChange(date: string): void {
-    if (!date) {
+    if (!date || date > this.todayDate) {
       return;
     }
 
@@ -560,44 +761,33 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.filterDailyExpenses();
   }
 
-  // Previous day
   previousDay(): void {
     const date = new Date(`${this.selectedDate}T12:00:00`);
-
     date.setDate(date.getDate() - 1);
-
     this.selectedDate = this.getLocalDateString(date);
-
     this.filterDailyExpenses();
   }
 
-  // Next day
   nextDay(): void {
     const date = new Date(`${this.selectedDate}T12:00:00`);
-
     date.setDate(date.getDate() + 1);
 
     const today = this.getLocalDateString(new Date());
     const nextDate = this.getLocalDateString(date);
 
-    // Don't allow selecting a future date
     if (nextDate > today) {
       return;
     }
 
     this.selectedDate = nextDate;
-
     this.filterDailyExpenses();
   }
 
-  // Return to today
   goToToday(): void {
     this.selectedDate = this.getLocalDateString(new Date());
-
     this.filterDailyExpenses();
   }
 
-  // Check whether selected date is today
   get isTodaySelected(): boolean {
     return this.selectedDate === this.getLocalDateString(new Date());
   }
@@ -613,41 +803,23 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   private setRecentTransactions(
     transactions: Transaction[]
   ): void {
+    const categoryColors: Record<string, string> = {
+      Food: 'food',
+      Shopping: 'shopping',
+      Transport: 'shopping',
+      Bills: 'bills',
+      Salary: 'salary',
+      Freelance: 'salary'
+    };
 
     this.recentTransactions = transactions
       .slice(0, 5)
       .map(transaction => {
-
         const category = transaction.category;
-
-        const categoryIcons: Record<string, string> = {
-          Food: 'restaurant',
-          Shopping: 'shopping_bag',
-          Transport: 'directions_car',
-          Bills: 'receipt',
-          Entertainment: 'movie',
-          Health: 'medical_services',
-          Education: 'school',
-          Salary: 'payments',
-          Freelance: 'work',
-          Other: 'category'
-        };
-
-        const categoryColors: Record<string, string> = {
-          Food: 'food',
-          Shopping: 'shopping',
-          Transport: 'shopping',
-          Bills: 'bills',
-          Salary: 'salary',
-          Freelance: 'salary'
-        };
-
         return {
           ...transaction,
           amount: Number(transaction.amount),
-
-          icon: categoryIcons[category] || 'category',
-
+          icon: this.categoryIcons[category] || 'category',
           color: transaction.type === 'income'
             ? 'salary'
             : categoryColors[category] || 'shopping'
@@ -662,7 +834,6 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   private prepareMonthlyChart(
     transactions: Transaction[]
   ): void {
-
     const monthlyData: Record<string, {
       income: number;
       expense: number;
@@ -670,9 +841,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
     const now = new Date();
 
-    // Prepare last seven months
     for (let i = 6; i >= 0; i--) {
-
       const date = new Date(
         now.getFullYear(),
         now.getMonth() - i,
@@ -690,7 +859,6 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     }
 
     transactions.forEach(transaction => {
-
       const dateKey =
         this.getTransactionDateString(transaction.date);
 
@@ -712,7 +880,6 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     });
 
     this.chartLabels = Object.keys(monthlyData).map(key => {
-
       const [year, month] = key.split('-').map(Number);
 
       return new Date(year, month - 1, 1).toLocaleDateString(
@@ -731,18 +898,75 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   }
 
   // ==========================================
-  // ADD TRANSACTION DRAWER
+  // BUDGETS & NOTIFICATIONS
   // ==========================================
 
-  openExpenseDrawer(): void {
-    this.errorMessage = '';
-    this.isExpenseDrawerOpen = true;
+  private getBudgetStorageKey(): string {
+    return this.currentUserId
+      ? `spendwise-budgets-${this.currentUserId}`
+      : 'spendwise-budgets';
   }
 
-  openProfileEditor(): void {
+  private loadBudgets(): void {
+    const saved = localStorage.getItem(this.getBudgetStorageKey());
+    if (saved) {
+      try {
+        this.budgets = JSON.parse(saved) as Record<string, number>;
+      } catch {
+        this.budgets = {};
+      }
+    } else {
+      this.budgets = {};
+    }
+
+    this.expenseBudgetCategories.forEach(cat => {
+      this.budgetDrafts[cat] = this.budgets[cat] || '';
+    });
+  }
+
+  saveBudgets(): void {
+    const updated: Record<string, number> = {};
+
+    this.expenseBudgetCategories.forEach(cat => {
+      const value = Number(this.budgetDrafts[cat]);
+      if (Number.isFinite(value) && value > 0) {
+        updated[cat] = Math.round(value * 100) / 100;
+      }
+    });
+
+    this.budgets = updated;
+    localStorage.setItem(this.getBudgetStorageKey(), JSON.stringify(updated));
+    this.budgetSavedMessage = 'Monthly budgets saved.';
+    setTimeout(() => {
+      this.budgetSavedMessage = '';
+      this.cdr.detectChanges();
+    }, 2500);
+  }
+
+  clearTransactionFilters(): void {
+    this.txSearchQuery = '';
+    this.txTypeFilter = 'all';
+    this.txCategoryFilter = 'all';
+    this.txStartDate = '';
+    this.txEndDate = '';
+  }
+
+  toggleNotifications(): void {
+    this.isNotificationsOpen = !this.isNotificationsOpen;
+  }
+
+  // ==========================================
+  // PROFILE & ACCOUNT SETTINGS
+  // ==========================================
+
+  openProfileEditor(tab: 'profile' | 'security' = 'profile'): void {
     this.isProfileOpen = true;
+    this.profileTab = tab;
     this.profileError = '';
     this.profileSuccess = '';
+    this.passwordError = '';
+    this.passwordSuccess = '';
+    this.deactivateError = '';
     this.profileLoadingFromStorage();
     this.isProfileLoading = true;
 
@@ -771,6 +995,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   closeProfileEditor(): void {
     this.isProfileOpen = false;
+    this.passwordForm = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
+    this.deactivatePassword = '';
 
     if (this.route.snapshot.queryParamMap.has('profile')) {
       this.router.navigate(['/dashboard'], { replaceUrl: true });
@@ -781,8 +1007,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     const fullName = this.profileForm.fullName.trim();
     const phone = this.profileForm.phone.trim();
 
-    if (fullName.length < 3) {
-      this.profileError = 'Name must be at least 3 characters.';
+    if (fullName.length < 3 || fullName.length > 100) {
+      this.profileError = 'Name must be between 3 and 100 characters.';
       return;
     }
 
@@ -815,6 +1041,76 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  changePassword(): void {
+    this.passwordError = '';
+    this.passwordSuccess = '';
+
+    const { currentPassword, newPassword, confirmNewPassword } = this.passwordForm;
+
+    if (!currentPassword || !newPassword) {
+      this.passwordError = 'Please enter your current and new passwords.';
+      return;
+    }
+
+    if (newPassword.length < 6 || newPassword.length > 72) {
+      this.passwordError = 'New password must be between 6 and 72 characters.';
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      this.passwordError = 'New passwords do not match.';
+      return;
+    }
+
+    this.isPasswordSaving = true;
+
+    this.authService.changePassword({ currentPassword, newPassword }).subscribe({
+      next: response => {
+        this.isPasswordSaving = false;
+        this.passwordSuccess = response.message || 'Password updated successfully.';
+        this.passwordForm = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
+        this.cdr.detectChanges();
+      },
+      error: error => {
+        this.isPasswordSaving = false;
+        this.passwordError =
+          error.error?.message || 'Unable to update password.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  confirmDeactivateAccount(): void {
+    this.deactivateError = '';
+
+    if (!this.deactivatePassword) {
+      this.deactivateError = 'Enter your password to confirm deactivation.';
+      return;
+    }
+
+    const confirmed = window.confirm(
+      'Deactivating your account will disable your sign-in access. Continue?'
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.isDeactivating = true;
+
+    this.authService.deactivateAccount(this.deactivatePassword).subscribe({
+      next: () => {
+        this.isDeactivating = false;
+        this.logoutWithoutConfirmation();
+      },
+      error: error => {
+        this.isDeactivating = false;
+        this.deactivateError =
+          error.error?.message || 'Unable to deactivate account.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
   private profileLoadingFromStorage(): void {
     const user = localStorage.getItem('user');
 
@@ -839,6 +1135,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   private setProfile(profile: UserProfile): void {
     this.userName = profile.fullName;
+    this.currentUserId = profile.userId;
     this.profileEmail = profile.email;
     this.profileForm = {
       fullName: profile.fullName,
@@ -862,8 +1159,37 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     }));
   }
 
+  // ==========================================
+  // ADD / EDIT / DELETE TRANSACTION
+  // ==========================================
+
+  openExpenseDrawer(): void {
+    this.editingTransactionId = null;
+    this.drawerError = '';
+    this.errorMessage = '';
+    this.resetTransactionForm();
+    this.isExpenseDrawerOpen = true;
+  }
+
+  openEditDrawer(transaction: Transaction): void {
+    this.editingTransactionId = transaction.transactionId;
+    this.drawerError = '';
+    this.errorMessage = '';
+    this.transactionType = transaction.type;
+    this.transactionForm = {
+      amount: transaction.amount,
+      title: transaction.title,
+      category: transaction.category,
+      date: this.getTransactionDateString(transaction.date) || this.todayDate,
+      note: transaction.note || ''
+    };
+    this.isExpenseDrawerOpen = true;
+  }
+
   closeExpenseDrawer(): void {
     this.isExpenseDrawerOpen = false;
+    this.editingTransactionId = null;
+    this.drawerError = '';
   }
 
   enterAmountCharacter(character: string): void {
@@ -910,19 +1236,32 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       amount: null,
       title: '',
       category: '',
-      date: this.getLocalDateString(new Date())
+      date: this.getLocalDateString(new Date()),
+      note: ''
     };
   }
 
-  // Save transaction to MongoDB
   saveTransaction(form: NgForm): void {
+    this.drawerError = '';
     const amount = Number(this.transactionForm.amount);
 
-    if (
-      form.invalid ||
-      !Number.isFinite(amount) ||
-      amount <= 0
-    ) {
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+      this.drawerError = 'Please enter a valid amount greater than zero.';
+      return;
+    }
+
+    if (!this.transactionForm.category) {
+      this.drawerError = 'Please select a category.';
+      return;
+    }
+
+    if (!this.transactionForm.date) {
+      this.drawerError = 'Please select a valid date.';
+      return;
+    }
+
+    if (form.invalid) {
+      this.drawerError = 'Please check all required transaction fields.';
       return;
     }
 
@@ -932,45 +1271,76 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       amount,
       type: this.transactionType,
       category: this.transactionForm.category,
-      date: this.transactionForm.date
+      date: this.transactionForm.date,
+      note: this.transactionForm.note.trim()
     };
 
     this.isSaving = true;
     this.errorMessage = '';
 
-    this.http.post<any>(
-      this.apiUrl,
-      payload,
-      { headers: this.getAuthHeaders() }
-    ).subscribe({
+    const request$ = this.editingTransactionId
+      ? this.http.put<any>(
+          `${this.apiUrl}/${this.editingTransactionId}`,
+          payload,
+          { headers: this.getAuthHeaders() }
+        )
+      : this.http.post<any>(
+          this.apiUrl,
+          payload,
+          { headers: this.getAuthHeaders() }
+        );
 
+    request$.subscribe({
       next: (response) => {
-
         this.isSaving = false;
 
         if (response.success) {
-
           this.closeExpenseDrawer();
-
           this.resetTransactionForm();
-
-          form.resetForm();
-
+          form.resetForm({
+            amount: null,
+            title: '',
+            category: '',
+            date: this.getLocalDateString(new Date()),
+            note: ''
+          });
           this.cdr.detectChanges();
-
-          // Reload actual data from MongoDB
           this.loadDashboardData();
         }
       },
-
       error: (error) => {
-
         this.isSaving = false;
-
-        console.error('Transaction save error:', error);
-
-        this.errorMessage =
+        this.drawerError =
           error.error?.message || 'Unable to save transaction.';
+
+        if (error.status === 401) {
+          this.logoutWithoutConfirmation();
+        }
+
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  deleteTransaction(transaction: Transaction): void {
+    const confirmed = window.confirm(
+      `Delete "${transaction.title}" (₹${transaction.amount})?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.http.delete<any>(
+      `${this.apiUrl}/${transaction.transactionId}`,
+      { headers: this.getAuthHeaders() }
+    ).subscribe({
+      next: () => {
+        this.loadDashboardData();
+      },
+      error: (error) => {
+        this.errorMessage =
+          error.error?.message || 'Unable to delete transaction.';
 
         if (error.status === 401) {
           this.logoutWithoutConfirmation();
@@ -985,8 +1355,25 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   // CHART CREATION
   // ==========================================
 
-  createIncomeExpenseChart(): void {
+  private recreateChartIfNeeded(): void {
+    const canvas = document.getElementById('incomeExpenseChart') as HTMLCanvasElement | null;
+    if (!canvas) {
+      return;
+    }
 
+    if (this.incomeExpenseChart && this.incomeExpenseChart.canvas !== canvas) {
+      this.incomeExpenseChart.destroy();
+      this.incomeExpenseChart = undefined;
+    }
+
+    if (!this.incomeExpenseChart) {
+      this.createIncomeExpenseChart();
+    } else {
+      this.updateIncomeExpenseChart();
+    }
+  }
+
+  createIncomeExpenseChart(): void {
     const canvas = document.getElementById(
       'incomeExpenseChart'
     ) as HTMLCanvasElement;
@@ -1004,12 +1391,9 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       : '#e2e8f0';
 
     this.incomeExpenseChart = new Chart(canvas, {
-
       type: 'bar',
-
       data: {
         labels: this.chartLabels,
-
         datasets: [
           {
             label: 'Income',
@@ -1027,17 +1411,13 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
           }
         ]
       },
-
       options: {
         responsive: true,
         maintainAspectRatio: false,
-
         plugins: {
-
           legend: {
             position: 'top',
             align: 'end',
-
             labels: {
               color: textColor,
               usePointStyle: true,
@@ -1045,41 +1425,25 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
               padding: 20
             }
           },
-
           tooltip: {
             callbacks: {
               label: (context) => {
-
                 const amount = context.parsed.y ?? 0;
-
                 return `${context.dataset.label}: ₹${amount.toLocaleString('en-IN')}`;
               }
             }
           }
         },
-
         scales: {
-
           x: {
-            grid: {
-              display: false
-            },
-
-            ticks: {
-              color: textColor
-            }
+            grid: { display: false },
+            ticks: { color: textColor }
           },
-
           y: {
             beginAtZero: true,
-
-            grid: {
-              color: gridColor
-            },
-
+            grid: { color: gridColor },
             ticks: {
               color: textColor,
-
               callback: (value) =>
                 `₹${Number(value).toLocaleString('en-IN')}`
             }
@@ -1089,21 +1453,14 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  // Refresh chart with API data
   private updateIncomeExpenseChart(): void {
-
     if (!this.incomeExpenseChart) {
       return;
     }
 
     this.incomeExpenseChart.data.labels = this.chartLabels;
-
-    this.incomeExpenseChart.data.datasets[0].data =
-      this.incomeChartData;
-
-    this.incomeExpenseChart.data.datasets[1].data =
-      this.expenseChartData;
-
+    this.incomeExpenseChart.data.datasets[0].data = this.incomeChartData;
+    this.incomeExpenseChart.data.datasets[1].data = this.expenseChartData;
     this.incomeExpenseChart.update();
   }
 
@@ -1112,7 +1469,6 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   // ==========================================
 
   toggleTheme(): void {
-
     this.isDarkMode = !this.isDarkMode;
 
     localStorage.setItem(
@@ -1124,36 +1480,26 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   }
 
   updateChartTheme(): void {
-
     if (!this.incomeExpenseChart) {
       return;
     }
 
-    const textColor = this.isDarkMode
-      ? '#cbd5e1'
-      : '#64748b';
-
-    const gridColor = this.isDarkMode
-      ? '#334155'
-      : '#e2e8f0';
+    const textColor = this.isDarkMode ? '#cbd5e1' : '#64748b';
+    const gridColor = this.isDarkMode ? '#334155' : '#e2e8f0';
 
     const scales = this.incomeExpenseChart.options.scales;
 
     if (scales?.['x']?.ticks) {
       scales['x'].ticks.color = textColor;
     }
-
     if (scales?.['y']?.ticks) {
       scales['y'].ticks.color = textColor;
     }
-
     if (scales?.['y']?.grid) {
       scales['y'].grid.color = gridColor;
     }
 
-    const legend =
-      this.incomeExpenseChart.options.plugins?.legend;
-
+    const legend = this.incomeExpenseChart.options.plugins?.legend;
     if (legend?.labels) {
       legend.labels.color = textColor;
     }
@@ -1166,6 +1512,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   // ==========================================
 
   ngOnDestroy(): void {
+    this.routeDataSub?.unsubscribe();
     this.incomeExpenseChart?.destroy();
   }
 }

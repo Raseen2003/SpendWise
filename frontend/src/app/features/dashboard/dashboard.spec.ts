@@ -213,5 +213,15 @@ describe('Dashboard', () => {
     expect(component.editingTransactionId).toBeNull();
     expect(component.transactionForm.title).toBe('');
     expect(component.transactionForm.date).toBe(component.todayDate);
+    expect(component.isAmountKeypadOpen).toBe(false);
+
+    component.openAmountKeypad();
+    expect(component.isAmountKeypadOpen).toBe(true);
+
+    component.addPresetAmount(100);
+    expect(component.transactionForm.amount).toBe('100');
+
+    component.closeAmountKeypad();
+    expect(component.isAmountKeypadOpen).toBe(false);
   });
 });

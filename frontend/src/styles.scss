@@ -38,24 +38,189 @@ body {
 }
 /* You can add global styles to this file, and also import other style files */
 
+.dashboard-layout .amount-display-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+
+  &.focused,
+  &:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+  }
+
+  .amount-currency-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(15, 118, 110, 0.12);
+    color: var(--primary);
+    font-size: 17px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0 !important;
+    outline: none !important;
+    background: transparent !important;
+    padding: 4px 0 !important;
+    min-height: 36px !important;
+    font-size: 24px !important;
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    box-shadow: none !important;
+  }
+
+  .amount-tap-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--background);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+
+    mat-icon {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+      color: var(--primary);
+    }
+  }
+}
+
+.dashboard-layout .amount-keypad-panel {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+  animation: keypadReveal 0.18s ease-out;
+}
+
+@keyframes keypadReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dashboard-layout .keypad-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.dashboard-layout .keypad-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dashboard-layout .keypad-chip {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:active {
+    transform: scale(0.96);
+  }
+
+  &.danger {
+    color: #dc2626;
+    border-color: rgba(220, 38, 38, 0.25);
+  }
+}
+
+.dashboard-layout .keypad-done-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  mat-icon {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+  }
+
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
 .dashboard-layout .amount-keypad {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
 
 .dashboard-layout .amount-keypad button {
-  height: 43px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
+  border-radius: 12px;
+  background: var(--background);
   color: var(--text);
-  font-size: 16px;
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
   touch-action: manipulation;
-}
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
 
-.dashboard-layout .amount-keypad .keypad-action {
-  color: var(--primary);
+  &:hover {
+    border-color: var(--primary);
+  }
+
+  &:active {
+    transform: scale(0.96);
+    background: rgba(15, 118, 110, 0.1);
+  }
+
+  &.keypad-secondary {
+    color: var(--primary);
+    background: var(--surface);
+  }
 }
 
 .dashboard-layout {

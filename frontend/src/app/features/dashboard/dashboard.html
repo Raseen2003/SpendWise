@@ -1152,43 +1152,78 @@
           <div class="form-group amount-form-group">
             <label>Amount (₹)</label>
             @if (isMobileViewport) {
-              <input
-                type="text"
-                name="amount"
-                [(ngModel)]="transactionForm.amount"
-                placeholder="0"
-                inputmode="none"
-                readonly
-                required
-                aria-label="Transaction amount. Use the on-screen number pad."
-              />
-              <div class="amount-keypad" aria-label="Amount number pad">
-                @for (key of ['1', '2', '3', '4', '5', '6', '7', '8', '9']; track key) {
-                  <button type="button" (click)="enterAmountCharacter(key)">{{ key }}</button>
-                }
-                <button type="button" class="keypad-action" (click)="clearAmount()">Clear</button>
-                <button type="button" (click)="enterAmountCharacter('0')">0</button>
-                <button type="button" (click)="enterAmountCharacter('.')">.</button>
-                <button
-                  type="button"
-                  class="keypad-action"
-                  (click)="deleteAmountCharacter()"
-                  aria-label="Delete last amount digit"
-                >
-                  <mat-icon>backspace</mat-icon>
-                </button>
+              <div
+                class="amount-display-box"
+                [class.focused]="isAmountKeypadOpen"
+                (click)="openAmountKeypad()"
+              >
+                <span class="amount-currency-badge">₹</span>
+                <input
+                  type="text"
+                  name="amount"
+                  [(ngModel)]="transactionForm.amount"
+                  placeholder="0.00"
+                  inputmode="none"
+                  readonly
+                  required
+                  (focus)="openAmountKeypad()"
+                  aria-label="Transaction amount. Tap to open number pad."
+                />
+                <span class="amount-tap-hint">
+                  <mat-icon>{{ isAmountKeypadOpen ? 'keyboard_hide' : 'dialpad' }}</mat-icon>
+                  {{ isAmountKeypadOpen ? 'Typing' : 'Tap' }}
+                </span>
               </div>
+
+              @if (isAmountKeypadOpen) {
+                <div class="amount-keypad-panel" aria-label="Amount number pad">
+                  <div class="keypad-toolbar">
+                    <div class="keypad-presets">
+                      <button type="button" class="keypad-chip" (click)="addPresetAmount(100)">+₹100</button>
+                      <button type="button" class="keypad-chip" (click)="addPresetAmount(500)">+₹500</button>
+                      <button type="button" class="keypad-chip danger" (click)="clearAmount()">Clear</button>
+                    </div>
+                    <button
+                      type="button"
+                      class="keypad-done-btn"
+                      (click)="closeAmountKeypad()"
+                    >
+                      <mat-icon>check</mat-icon>
+                      Done
+                    </button>
+                  </div>
+
+                  <div class="amount-keypad">
+                    @for (key of ['1', '2', '3', '4', '5', '6', '7', '8', '9']; track key) {
+                      <button type="button" (click)="enterAmountCharacter(key)">{{ key }}</button>
+                    }
+                    <button type="button" class="keypad-secondary" (click)="enterAmountCharacter('.')">.</button>
+                    <button type="button" (click)="enterAmountCharacter('0')">0</button>
+                    <button
+                      type="button"
+                      class="keypad-secondary"
+                      (click)="deleteAmountCharacter()"
+                      aria-label="Delete last amount digit"
+                    >
+                      <mat-icon>backspace</mat-icon>
+                    </button>
+                  </div>
+                </div>
+              }
             } @else {
-              <input
-                type="number"
-                name="amount"
-                [(ngModel)]="transactionForm.amount"
-                placeholder="0"
-                min="0.01"
-                step="0.01"
-                max="100000000"
-                required
-              />
+              <div class="amount-display-box desktop">
+                <span class="amount-currency-badge">₹</span>
+                <input
+                  type="number"
+                  name="amount"
+                  [(ngModel)]="transactionForm.amount"
+                  placeholder="0.00"
+                  min="0.01"
+                  step="0.01"
+                  max="100000000"
+                  required
+                />
+              </div>
             }
           </div>
 
@@ -1199,6 +1234,7 @@
               name="title"
               maxlength="120"
               [(ngModel)]="transactionForm.title"
+              (focus)="closeAmountKeypad()"
               placeholder="e.g. Grocery shopping"
             />
           </div>
@@ -1225,7 +1261,7 @@
                   class="mobile-category-option"
                   [class.selected]="transactionForm.category === category"
                   [attr.aria-pressed]="transactionForm.category === category"
-                  (click)="transactionForm.category = category"
+                  (click)="transactionForm.category = category; closeAmountKeypad()"
                 >
                   <mat-icon>{{ categoryIcons[category] || 'category' }}</mat-icon>
                   <span>{{ category }}</span>
@@ -1239,6 +1275,7 @@
             <input
               type="date"
               name="date"
+              (focus)="closeAmountKeypad()"
               [(ngModel)]="transactionForm.date"
               [max]="todayDate"
               required
@@ -1251,6 +1288,7 @@
               name="note"
               rows="2"
               maxlength="500"
+              (focus)="closeAmountKeypad()"
               [(ngModel)]="transactionForm.note"
               placeholder="Add any extra details..."
             ></textarea>

@@ -148,6 +148,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   // Expense drawer (Add / Edit)
   isExpenseDrawerOpen = false;
+  isAmountKeypadOpen = false;
   isMobileViewport = false;
   editingTransactionId: string | null = null;
 
@@ -1167,6 +1168,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.editingTransactionId = null;
     this.drawerError = '';
     this.errorMessage = '';
+    this.isAmountKeypadOpen = false;
     this.resetTransactionForm();
     this.isExpenseDrawerOpen = true;
   }
@@ -1175,6 +1177,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.editingTransactionId = transaction.transactionId;
     this.drawerError = '';
     this.errorMessage = '';
+    this.isAmountKeypadOpen = false;
     this.transactionType = transaction.type;
     this.transactionForm = {
       amount: transaction.amount,
@@ -1188,8 +1191,24 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   closeExpenseDrawer(): void {
     this.isExpenseDrawerOpen = false;
+    this.isAmountKeypadOpen = false;
     this.editingTransactionId = null;
     this.drawerError = '';
+  }
+
+  openAmountKeypad(): void {
+    this.isAmountKeypadOpen = true;
+  }
+
+  closeAmountKeypad(): void {
+    this.isAmountKeypadOpen = false;
+  }
+
+  addPresetAmount(increment: number): void {
+    const current = Number(this.transactionForm.amount || 0);
+    const base = Number.isFinite(current) && current > 0 ? current : 0;
+    const next = Math.min(Math.round((base + increment) * 100) / 100, 100000000);
+    this.transactionForm.amount = String(next);
   }
 
   enterAmountCharacter(character: string): void {

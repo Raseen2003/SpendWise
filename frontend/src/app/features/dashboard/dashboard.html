@@ -207,6 +207,21 @@
           </label>
         </div>
 
+        @if (upcomingRecurringReminders.length > 0) {
+          <section class="mobile-due-reminders" aria-label="Upcoming recurring reminders">
+            <div class="mobile-due-heading">
+              <mat-icon>notifications_active</mat-icon>
+              <strong>Due soon</strong>
+            </div>
+            @for (reminder of upcomingRecurringReminders; track reminder._id) {
+              <div class="mobile-due-item">
+                <span>{{ reminder.title }} · {{ recurringReminderLabel(reminder) }}</span>
+                <strong>{{ reminder.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+              </div>
+            }
+          </section>
+        }
+
         <div class="mobile-tools-shortcuts" aria-label="Money planning tools">
           <a routerLink="/budgets">
             <mat-icon>account_balance_wallet</mat-icon>
@@ -316,7 +331,7 @@
 
       <section class="mobile-activity" aria-label="Activity">
         <div class="mobile-activity-title">
-          <p>{{ selectedDate | date:'MMMM yyyy' }}</p>
+          <p>{{ activityDateFilter === 'all' ? 'All recorded activity' : (activityDateFilter | date:'MMMM yyyy') }}</p>
           <h1>Activity</h1>
         </div>
 
@@ -326,16 +341,44 @@
           <button type="button" [class.selected]="activityFilter === 'income'" (click)="activityFilter = 'income'">Income</button>
         </div>
 
+        <div class="mobile-activity-date-filters" aria-label="Filter activity by date">
+          <button
+            type="button"
+            [class.selected]="activityDateFilter === 'all'"
+            (click)="activityDateFilter = 'all'"
+          >All dates</button>
+          <label [class.selected]="activityDateFilter !== 'all'">
+            <mat-icon>calendar_month</mat-icon>
+            <input
+              type="date"
+              [ngModel]="activityDateFilter === 'all' ? '' : activityDateFilter"
+              [max]="todayDate"
+              (ngModelChange)="activityDateFilter = $event || 'all'"
+              aria-label="Filter activity by a specific date"
+            />
+          </label>
+        </div>
+
         <div class="mobile-activity-card">
           <div class="mobile-activity-date">
-            <strong>{{ isTodaySelected ? 'Today' : (selectedDate | date:'EEE') }}, {{ selectedDate | date:'d MMM' }}</strong>
+            <strong>
+              @if (activityDateFilter === 'all') {
+                All activity
+              } @else if (activityDateFilter === todayDate) {
+                Today
+              } @else {
+                {{ activityDateFilter | date:'EEE, d MMM' }}
+              }
+            </strong>
             <span>Spent {{ mobileActivityExpenseTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
           </div>
 
           @if (isLoading) {
             <p class="mobile-empty-state">Loading transactions...</p>
           } @else if (mobileActivityTransactions.length === 0) {
-            <p class="mobile-empty-state">No transactions for this day.</p>
+            <p class="mobile-empty-state">
+              {{ activityDateFilter === 'all' ? 'No transactions yet.' : 'No transactions for this day.' }}
+            </p>
           } @else {
             @for (transaction of mobileActivityTransactions; track transaction.transactionId) {
               <div class="mobile-transaction-item">
@@ -516,12 +559,35 @@
                   <label [for]="'budget-' + item.category">Monthly limit (₹)</label>
                   <input
                     [id]="'budget-' + item.category"
-                    type="number"
+                    [type]="isMobileViewport ? 'text' : 'number'"
                     min="0"
                     step="100"
                     placeholder="No limit"
                     [(ngModel)]="budgetDrafts[item.category]"
+                    [readonly]="isMobileViewport"
+                    [attr.inputmode]="isMobileViewport ? 'none' : 'decimal'"
+                    (focus)="openBudgetKeypad(item.category)"
                   />
+                  @if (isMobileViewport && activeBudgetKeypadCategory === item.category) {
+                    <div class="amount-keypad-panel budget-keypad-panel" aria-label="Budget number pad">
+                      <div class="keypad-toolbar">
+                        <div class="keypad-presets">
+                          <button type="button" class="keypad-chip" (click)="addBudgetPresetAmount(100)">+₹100</button>
+                          <button type="button" class="keypad-chip" (click)="addBudgetPresetAmount(500)">+₹500</button>
+                          <button type="button" class="keypad-chip danger" (click)="clearBudgetAmount()">Clear</button>
+                        </div>
+                        <button type="button" class="keypad-done-btn" (click)="closeBudgetKeypad()">Done</button>
+                      </div>
+                      <div class="amount-keypad">
+                        @for (key of ['1', '2', '3', '4', '5', '6', '7', '8', '9']; track key) {
+                          <button type="button" (click)="enterBudgetAmountCharacter(key)">{{ key }}</button>
+                        }
+                        <button type="button" class="keypad-secondary" (click)="enterBudgetAmountCharacter('.')">.</button>
+                        <button type="button" (click)="enterBudgetAmountCharacter('0')">0</button>
+                        <button type="button" class="keypad-secondary" aria-label="Delete last amount digit" (click)="deleteBudgetAmountCharacter()">⌫</button>
+                      </div>
+                    </div>
+                  }
                 </div>
 
                 <div class="budget-stats">
@@ -565,6 +631,24 @@
           <p>Here's what's happening with your money.</p>
         </div>
       </div>
+
+      @if (upcomingRecurringReminders.length > 0) {
+        <section class="recurring-due-card" aria-label="Recurring payments due soon">
+          <div class="recurring-due-heading">
+            <mat-icon>notifications_active</mat-icon>
+            <div>
+              <strong>Recurring payments due soon</strong>
+              <span>Due today or tomorrow</span>
+            </div>
+          </div>
+          @for (reminder of upcomingRecurringReminders; track reminder._id) {
+            <div class="recurring-due-item">
+              <span>{{ reminder.title }} · {{ recurringReminderLabel(reminder) }}</span>
+              <strong>{{ reminder.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+            </div>
+          }
+        </section>
+      }
 
       <!-- Summary Cards -->
       <div class="summary-grid">

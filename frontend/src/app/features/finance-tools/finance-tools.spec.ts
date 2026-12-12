@@ -66,6 +66,21 @@ describe('FinanceTools', () => {
     expect(fixture.nativeElement.textContent).toContain('Rent');
   });
 
+  it('uses the in-app keypad to enter recurring amounts on mobile', () => {
+    component.isMobileViewport = true;
+    component.openAmountKeypad('recurring');
+    for (const digit of ['1', '2', '3', '4']) {
+      component.enterAmountCharacter(digit);
+    }
+    component.enterAmountCharacter('.');
+    component.enterAmountCharacter('5');
+    component.enterAmountCharacter('6');
+
+    expect(component.recurringForm.amount).toBe('1234.56');
+    component.deleteAmountCharacter();
+    expect(component.recurringForm.amount).toBe('1234.5');
+  });
+
   it('refreshes the rendered goal list after deleting a goal', () => {
     const goal = {
       _id: 'goal-1',

@@ -552,6 +552,68 @@
   }
 }
 
+.finance-keypad-panel {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.finance-keypad-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+
+  > div {
+    display: flex;
+    gap: 5px;
+  }
+
+  button {
+    min-height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--background);
+    color: var(--text);
+    font: inherit;
+    font-size: 10px;
+    cursor: pointer;
+  }
+
+  .keypad-done-btn {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+  }
+}
+
+.finance-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+
+  button {
+    min-height: 40px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--background);
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    touch-action: manipulation;
+  }
+}
+
+.contribution-keypad {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 760px) {
   .tools-header {
     gap: 11px;

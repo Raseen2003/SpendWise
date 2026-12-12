@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -43,7 +43,7 @@ export class FinanceTools implements OnInit {
   goals: SavingsGoal[] = [];
   recurringForm = {
     title: '',
-    amount: null as number | null,
+    amount: null as number | string | null,
     type: 'expense' as 'expense' | 'income',
     category: '',
     frequency: 'monthly' as 'weekly' | 'monthly',
@@ -52,10 +52,12 @@ export class FinanceTools implements OnInit {
   };
   goalForm = {
     name: '',
-    targetAmount: null as number | null,
+    targetAmount: null as number | string | null,
     targetDate: ''
   };
-  contributionDrafts: Record<string, number | null> = {};
+  contributionDrafts: Record<string, number | string | null> = {};
+  isMobileViewport = false;
+  activeAmountField: string | null = null;
   isLoadingRecurring = false;
   isLoadingGoals = false;
   isSaving = false;
@@ -72,9 +74,90 @@ export class FinanceTools implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.updateMobileViewport();
     this.isDarkMode = this.authService.getThemePreference() === 'dark';
     this.loadRecurring();
     this.loadGoals();
+  }
+
+  @HostListener('window:resize')
+  private updateMobileViewport(): void {
+    this.isMobileViewport = window.innerWidth <= 768;
+    if (!this.isMobileViewport) {
+      this.activeAmountField = null;
+    }
+  }
+
+  openAmountKeypad(field: string): void {
+    if (this.isMobileViewport) {
+      this.activeAmountField = field;
+    }
+  }
+
+  closeAmountKeypad(): void {
+    this.activeAmountField = null;
+  }
+
+  private getAmountValue(field: string): number | string | null {
+    if (field === 'recurring') return this.recurringForm.amount;
+    if (field === 'goal') return this.goalForm.targetAmount;
+    if (field.startsWith('contribution:')) {
+      return this.contributionDrafts[field.slice('contribution:'.length)] ?? null;
+    }
+    return null;
+  }
+
+  private setAmountValue(field: string, value: string | null): void {
+    if (field === 'recurring') {
+      this.recurringForm.amount = value;
+    } else if (field === 'goal') {
+      this.goalForm.targetAmount = value;
+    } else if (field.startsWith('contribution:')) {
+      this.contributionDrafts[field.slice('contribution:'.length)] = value;
+    }
+  }
+
+  enterAmountCharacter(character: string): void {
+    const field = this.activeAmountField;
+    if (!field) return;
+
+    const current = String(this.getAmountValue(field) ?? '');
+    if (character === '.') {
+      if (!current.includes('.')) {
+        this.setAmountValue(field, current ? `${current}.` : '0.');
+      }
+      return;
+    }
+    if (!/^\d$/.test(character)) return;
+
+    const decimalIndex = current.indexOf('.');
+    if (decimalIndex !== -1 && current.length - decimalIndex > 2) return;
+    const next = current === '0' ? character : `${current}${character}`;
+    if (Number(next) <= 1000000000) {
+      this.setAmountValue(field, next);
+    }
+  }
+
+  deleteAmountCharacter(): void {
+    if (!this.activeAmountField) return;
+    const current = String(this.getAmountValue(this.activeAmountField) ?? '');
+    this.setAmountValue(this.activeAmountField, current.slice(0, -1) || null);
+  }
+
+  clearAmount(): void {
+    if (this.activeAmountField) {
+      this.setAmountValue(this.activeAmountField, null);
+    }
+  }
+
+  addPresetAmount(increment: number): void {
+    if (!this.activeAmountField) return;
+    const current = Number(this.getAmountValue(this.activeAmountField) || 0);
+    const base = Number.isFinite(current) && current > 0 ? current : 0;
+    this.setAmountValue(
+      this.activeAmountField,
+      String(Math.min(Math.round((base + increment) * 100) / 100, 1000000000))
+    );
   }
 
   toggleTheme(): void {
@@ -149,10 +232,12 @@ export class FinanceTools implements OnInit {
   }
 
   saveRecurring(): void {
+    const amount = Number(this.recurringForm.amount);
     if (
       !this.recurringForm.title.trim() ||
-      !this.recurringForm.amount ||
-      this.recurringForm.amount <= 0 ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      amount > 1000000000 ||
       !this.recurringForm.category ||
       !this.recurringForm.nextDueDate
     ) {
@@ -167,7 +252,7 @@ export class FinanceTools implements OnInit {
       {
         ...this.recurringForm,
         title: this.recurringForm.title.trim(),
-        amount: Number(this.recurringForm.amount)
+        amount
       },
       { headers: this.headers() }
     ).subscribe({
@@ -287,10 +372,12 @@ export class FinanceTools implements OnInit {
   }
 
   saveGoal(): void {
+    const targetAmount = Number(this.goalForm.targetAmount);
     if (
       !this.goalForm.name.trim() ||
-      !this.goalForm.targetAmount ||
-      this.goalForm.targetAmount < 1
+      !Number.isFinite(targetAmount) ||
+      targetAmount < 1 ||
+      targetAmount > 1000000000
     ) {
       this.errorMessage = 'Enter a goal name and a target of at least ₹1.';
       return;
@@ -303,7 +390,7 @@ export class FinanceTools implements OnInit {
       {
         ...this.goalForm,
         name: this.goalForm.name.trim(),
-        targetAmount: Number(this.goalForm.targetAmount),
+        targetAmount,
         targetDate: this.goalForm.targetDate || null
       },
       { headers: this.headers() }

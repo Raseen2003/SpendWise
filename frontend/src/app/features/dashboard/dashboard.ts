@@ -228,6 +228,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   budgetErrorMessage = '';
   isLoadingBudgets = true;
   isSavingBudgets = false;
+  activeBudgetKeypadCategory: string | null = null;
 
   // Sidebar navigation
   navigationItems = [
@@ -240,6 +241,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   mobileView: 'home' | 'activity' = 'home';
   activityFilter: 'all' | 'expense' | 'income' = 'all';
+  activityDateFilter = 'all';
 
   get greetingName(): string {
     return this.userName.trim().split(/\s+/)[0] || 'User';
@@ -314,13 +316,15 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   get mobileActivityTransactions(): Transaction[] {
     return this.allTransactions
       .filter(transaction => {
-        const isSelectedDay =
-          this.getTransactionDateString(transaction.date) === this.selectedDate;
+        const transactionDate = this.getTransactionDateString(transaction.date);
+        const matchesDate =
+          this.activityDateFilter === 'all' ||
+          transactionDate === this.activityDateFilter;
         const matchesFilter =
           this.activityFilter === 'all' ||
           transaction.type === this.activityFilter;
 
-        return isSelectedDay && matchesFilter;
+        return matchesDate && matchesFilter;
       })
       .sort((first, second) =>
         new Date(second.date).getTime() - new Date(first.date).getTime()
@@ -328,12 +332,20 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   }
 
   get mobileActivityExpenseTotal(): number {
-    return this.allTransactions
-      .filter(transaction =>
-        transaction.type === 'expense' &&
-        this.getTransactionDateString(transaction.date) === this.selectedDate
-      )
+    return this.mobileActivityTransactions
+      .filter(transaction => transaction.type === 'expense')
       .reduce((total, transaction) => total + Number(transaction.amount), 0);
+  }
+
+  get upcomingRecurringReminders(): RecurringReminder[] {
+    return this.recurringReminders.filter(item =>
+      item.isActive && this.daysUntilDate(item.nextDueDate) >= 0 &&
+      this.daysUntilDate(item.nextDueDate) <= 1
+    );
+  }
+
+  recurringReminderLabel(item: RecurringReminder): string {
+    return this.daysUntilDate(item.nextDueDate) === 0 ? 'Due today' : 'Due tomorrow';
   }
 
   get dailyIncomeTotal(): number {
@@ -1399,6 +1411,60 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   clearAmount(): void {
     this.transactionForm.amount = null;
+  }
+
+  openBudgetKeypad(category: string): void {
+    if (this.isMobileViewport) {
+      this.activeBudgetKeypadCategory = category;
+    }
+  }
+
+  closeBudgetKeypad(): void {
+    this.activeBudgetKeypadCategory = null;
+  }
+
+  enterBudgetAmountCharacter(character: string): void {
+    const category = this.activeBudgetKeypadCategory;
+    if (!category) return;
+
+    const current = String(this.budgetDrafts[category] ?? '');
+    if (character === '.') {
+      if (!current.includes('.')) {
+        this.budgetDrafts[category] = current ? `${current}.` : '0.';
+      }
+      return;
+    }
+    if (!/^\d$/.test(character)) return;
+
+    const decimalIndex = current.indexOf('.');
+    if (decimalIndex !== -1 && current.length - decimalIndex > 2) return;
+    const next = current === '0' ? character : `${current}${character}`;
+    if (Number(next) <= 1000000000) {
+      this.budgetDrafts[category] = next;
+    }
+  }
+
+  deleteBudgetAmountCharacter(): void {
+    const category = this.activeBudgetKeypadCategory;
+    if (!category) return;
+    const current = String(this.budgetDrafts[category] ?? '');
+    this.budgetDrafts[category] = current.slice(0, -1) || '';
+  }
+
+  clearBudgetAmount(): void {
+    if (this.activeBudgetKeypadCategory) {
+      this.budgetDrafts[this.activeBudgetKeypadCategory] = '';
+    }
+  }
+
+  addBudgetPresetAmount(increment: number): void {
+    const category = this.activeBudgetKeypadCategory;
+    if (!category) return;
+    const current = Number(this.budgetDrafts[category] || 0);
+    const base = Number.isFinite(current) && current > 0 ? current : 0;
+    this.budgetDrafts[category] = String(
+      Math.min(Math.round((base + increment) * 100) / 100, 1000000000)
+    );
   }
 
   resetTransactionForm(): void {

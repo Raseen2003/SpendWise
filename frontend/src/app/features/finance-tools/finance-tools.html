@@ -84,12 +84,35 @@
                 <input
                   id="recurring-amount"
                   name="amount"
-                  type="number"
+                  [type]="isMobileViewport ? 'text' : 'number'"
                   min="0.01"
                   step="0.01"
                   [(ngModel)]="recurringForm.amount"
+                  [readonly]="isMobileViewport"
+                  [attr.inputmode]="isMobileViewport ? 'none' : 'decimal'"
+                  (focus)="openAmountKeypad('recurring')"
                   required
                 />
+                @if (isMobileViewport && activeAmountField === 'recurring') {
+                  <div class="finance-keypad-panel" aria-label="Amount number pad">
+                    <div class="finance-keypad-toolbar">
+                      <div>
+                        <button type="button" (click)="addPresetAmount(100)">+₹100</button>
+                        <button type="button" (click)="addPresetAmount(500)">+₹500</button>
+                        <button type="button" (click)="clearAmount()">Clear</button>
+                      </div>
+                      <button type="button" class="keypad-done-btn" (click)="closeAmountKeypad()">Done</button>
+                    </div>
+                    <div class="finance-keypad">
+                      @for (key of ['1', '2', '3', '4', '5', '6', '7', '8', '9']; track key) {
+                        <button type="button" (click)="enterAmountCharacter(key)">{{ key }}</button>
+                      }
+                      <button type="button" (click)="enterAmountCharacter('.')">.</button>
+                      <button type="button" (click)="enterAmountCharacter('0')">0</button>
+                      <button type="button" aria-label="Delete last amount digit" (click)="deleteAmountCharacter()">⌫</button>
+                    </div>
+                  </div>
+                }
               </div>
               <div>
                 <label for="recurring-type">Type</label>
@@ -254,12 +277,35 @@
             <input
               id="goal-target"
               name="targetAmount"
-              type="number"
+              [type]="isMobileViewport ? 'text' : 'number'"
               min="1"
               step="0.01"
               [(ngModel)]="goalForm.targetAmount"
+              [readonly]="isMobileViewport"
+              [attr.inputmode]="isMobileViewport ? 'none' : 'decimal'"
+              (focus)="openAmountKeypad('goal')"
               required
             />
+            @if (isMobileViewport && activeAmountField === 'goal') {
+              <div class="finance-keypad-panel" aria-label="Target amount number pad">
+                <div class="finance-keypad-toolbar">
+                  <div>
+                    <button type="button" (click)="addPresetAmount(100)">+₹100</button>
+                    <button type="button" (click)="addPresetAmount(500)">+₹500</button>
+                    <button type="button" (click)="clearAmount()">Clear</button>
+                  </div>
+                  <button type="button" class="keypad-done-btn" (click)="closeAmountKeypad()">Done</button>
+                </div>
+                <div class="finance-keypad">
+                  @for (key of ['1', '2', '3', '4', '5', '6', '7', '8', '9']; track key) {
+                    <button type="button" (click)="enterAmountCharacter(key)">{{ key }}</button>
+                  }
+                  <button type="button" (click)="enterAmountCharacter('.')">.</button>
+                  <button type="button" (click)="enterAmountCharacter('0')">0</button>
+                  <button type="button" aria-label="Delete last amount digit" (click)="deleteAmountCharacter()">⌫</button>
+                </div>
+              </div>
+            }
 
             <label for="goal-date">Target date (optional)</label>
             <input
@@ -335,13 +381,36 @@
                     <label [for]="'contribution-' + goal._id">Add savings (₹)</label>
                     <input
                       [id]="'contribution-' + goal._id"
-                      type="number"
+                      [type]="isMobileViewport ? 'text' : 'number'"
                       min="0.01"
                       step="0.01"
                       [name]="'contribution-' + goal._id"
                       [(ngModel)]="contributionDrafts[goal._id]"
+                      [readonly]="isMobileViewport"
+                      [attr.inputmode]="isMobileViewport ? 'none' : 'decimal'"
+                      (focus)="openAmountKeypad('contribution:' + goal._id)"
                       required
                     />
+                    @if (isMobileViewport && activeAmountField === 'contribution:' + goal._id) {
+                      <div class="finance-keypad-panel contribution-keypad" aria-label="Savings number pad">
+                        <div class="finance-keypad-toolbar">
+                          <div>
+                            <button type="button" (click)="addPresetAmount(100)">+₹100</button>
+                            <button type="button" (click)="addPresetAmount(500)">+₹500</button>
+                            <button type="button" (click)="clearAmount()">Clear</button>
+                          </div>
+                          <button type="button" class="keypad-done-btn" (click)="closeAmountKeypad()">Done</button>
+                        </div>
+                        <div class="finance-keypad">
+                          @for (key of ['1', '2', '3', '4', '5', '6', '7', '8', '9']; track key) {
+                            <button type="button" (click)="enterAmountCharacter(key)">{{ key }}</button>
+                          }
+                          <button type="button" (click)="enterAmountCharacter('.')">.</button>
+                          <button type="button" (click)="enterAmountCharacter('0')">0</button>
+                          <button type="button" aria-label="Delete last amount digit" (click)="deleteAmountCharacter()">⌫</button>
+                        </div>
+                      </div>
+                    }
                     <button type="submit" [disabled]="contributingGoalId === goal._id">
                       @if (contributingGoalId === goal._id) {
                         <span class="loading-spinner" aria-hidden="true"></span>

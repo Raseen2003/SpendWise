@@ -257,6 +257,68 @@
   }
 }
 
+.recurring-due-card {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) repeat(auto-fit, minmax(170px, 1fr));
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border: 1px solid #f4d7a1;
+  border-radius: 13px;
+  background: #fff8e9;
+  color: #854d0e;
+}
+
+.recurring-due-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  mat-icon {
+    color: #b45309;
+  }
+
+  strong,
+  span {
+    display: block;
+  }
+
+  strong {
+    font-size: 13px;
+  }
+
+  span {
+    margin-top: 3px;
+    font-size: 10px;
+  }
+}
+
+.recurring-due-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+}
+
+.dark-theme .recurring-due-card {
+  border-color: #785a2b;
+  background: #352b1b;
+  color: #fcd98a;
+}
+
+.dark-theme .recurring-due-heading mat-icon {
+  color: #fbbf24;
+}
+
+.dark-theme .recurring-due-item {
+  background: rgba(15, 23, 42, 0.35);
+}
+
 /* Summary Cards */
 .summary-grid {
   display: grid;
@@ -2041,6 +2103,10 @@
     display: none;
   }
 
+  .dashboard-content > .recurring-due-card {
+    display: none;
+  }
+
   .main-content {
     width: 100%;
     min-height: 100vh;
@@ -2130,6 +2196,48 @@
 
     strong {
       font-size: 13px;
+    }
+  }
+
+  .mobile-due-reminders {
+    padding: 12px;
+    border: 1px solid #f4d7a1;
+    border-radius: 15px;
+    background: #fff8e9;
+    color: #854d0e;
+  }
+
+  .mobile-due-heading,
+  .mobile-due-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mobile-due-heading {
+    justify-content: flex-start;
+    margin-bottom: 8px;
+    font-size: 12px;
+
+    mat-icon {
+      width: 17px;
+      height: 17px;
+      font-size: 17px;
+    }
+  }
+
+  .mobile-due-item {
+    padding-top: 7px;
+    font-size: 10px;
+
+    & + .mobile-due-item {
+      margin-top: 6px;
+      border-top: 1px solid rgba(133, 77, 14, 0.15);
+    }
+
+    strong {
+      white-space: nowrap;
     }
   }
 
@@ -2349,6 +2457,66 @@
       border-color: var(--primary);
       background: var(--primary);
       color: #fff;
+    }
+  }
+
+  .mobile-activity-date-filters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: -4px 0 12px;
+
+    > button,
+    label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    > button {
+      cursor: pointer;
+
+      &.selected {
+        border-color: var(--primary);
+        background: var(--primary);
+        color: #fff;
+      }
+    }
+
+    label {
+      position: relative;
+      overflow: hidden;
+      color: var(--primary);
+
+      mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+      }
+
+      input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+
+      &.selected {
+        border-color: var(--primary);
+        background: var(--primary);
+        color: #fff;
+      }
     }
   }
 
@@ -3190,6 +3358,31 @@
     border-color: var(--primary);
     background: var(--primary);
     color: #fff;
+  }
+
+  .dashboard-layout.dark-theme .mobile-activity-date-filters > button,
+  .dashboard-layout.dark-theme .mobile-activity-date-filters label {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .dashboard-layout.dark-theme .mobile-activity-date-filters > button.selected {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+  }
+
+  .dashboard-layout.dark-theme .mobile-activity-date-filters label.selected {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+  }
+
+  .dashboard-layout.dark-theme .mobile-due-reminders {
+    border-color: #785a2b;
+    background: #352b1b;
+    color: #fcd98a;
   }
 
   .dashboard-layout .expense-drawer {

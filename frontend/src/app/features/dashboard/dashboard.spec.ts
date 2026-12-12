@@ -69,6 +69,21 @@ describe('Dashboard', () => {
     expect(component.transactionForm.amount).toBeNull();
   });
 
+  it('enters budget limits with the mobile amount keypad', () => {
+    component.isMobileViewport = true;
+    component.openBudgetKeypad('Food');
+    component.enterBudgetAmountCharacter('1');
+    component.enterBudgetAmountCharacter('2');
+    component.enterBudgetAmountCharacter('.');
+    component.enterBudgetAmountCharacter('5');
+    component.enterBudgetAmountCharacter('6');
+    component.enterBudgetAmountCharacter('7');
+
+    expect(component.budgetDrafts['Food']).toBe('12.56');
+    component.deleteBudgetAmountCharacter();
+    expect(component.budgetDrafts['Food']).toBe('12.5');
+  });
+
   it('migrates existing local category budgets to the account API', () => {
     localStorage.setItem('user', JSON.stringify({
       userId: 'user-1',
@@ -98,6 +113,7 @@ describe('Dashboard', () => {
 
   it('filters mobile activity by the selected day and transaction type', () => {
     component.selectedDate = '2026-12-12';
+    component.activityDateFilter = '2026-12-12';
     component.allTransactions = [
       {
         transactionId: 'expense-1',
@@ -132,6 +148,75 @@ describe('Dashboard', () => {
 
     expect(component.mobileActivityTransactions.map(({ title }) => title))
       .toEqual(['Lunch']);
+  });
+
+  it('shows all recorded activity by default and supports an explicit activity date', () => {
+    component.allTransactions = [
+      {
+        transactionId: 'today-expense',
+        title: 'Lunch',
+        amount: 56,
+        type: 'expense',
+        category: 'Food',
+        date: '2026-12-12'
+      },
+      {
+        transactionId: 'past-expense',
+        title: 'Tea',
+        amount: 23,
+        type: 'expense',
+        category: 'Food',
+        date: '2026-12-11'
+      }
+    ];
+
+    expect(component.mobileActivityTransactions).toHaveLength(2);
+    expect(component.mobileActivityExpenseTotal).toBe(79);
+
+    component.activityDateFilter = '2026-12-12';
+    expect(component.mobileActivityTransactions.map(({ title }) => title))
+      .toEqual(['Lunch']);
+    expect(component.mobileActivityExpenseTotal).toBe(56);
+  });
+
+  it('shows recurring reminders due today or tomorrow on the dashboard', () => {
+    const tomorrow = new Date(`${component.todayDate}T12:00:00`);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowDate = [
+      tomorrow.getFullYear(),
+      String(tomorrow.getMonth() + 1).padStart(2, '0'),
+      String(tomorrow.getDate()).padStart(2, '0')
+    ].join('-');
+
+    component.recurringReminders = [
+      {
+        _id: 'today',
+        title: 'Rent',
+        amount: 1200,
+        type: 'expense',
+        frequency: 'monthly',
+        nextDueDate: component.todayDate,
+        autoLog: true,
+        isActive: true
+      },
+      {
+        _id: 'tomorrow',
+        title: 'Subscription',
+        amount: 500,
+        type: 'expense',
+        frequency: 'monthly',
+        nextDueDate: tomorrowDate,
+        autoLog: false,
+        isActive: true
+      }
+    ];
+
+    expect(component.upcomingRecurringReminders.map(({ _id }) => _id))
+      .toEqual(['today', 'tomorrow']);
+    expect(component.recurringReminderLabel(component.recurringReminders[0]))
+      .toBe('Due today');
+    expect(component.recurringReminderLabel(component.recurringReminders[1]))
+      .toBe('Due tomorrow');
   });
 
   it('calculates daily category, average, and comparison insights', () => {

@@ -146,16 +146,16 @@
 
       <section class="mobile-home-section" aria-label="Home overview">
         <div class="mobile-balance-card">
-          <span>Total balance</span>
-          <strong>{{ summaryCards[0].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+          <span>Total expenses</span>
+          <strong>{{ summaryCards[2].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
           <div class="mobile-balance-breakdown">
             <div>
               <span>Income</span>
               <strong>{{ summaryCards[1].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
             </div>
             <div>
-              <span>Spent</span>
-              <strong>{{ summaryCards[2].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+              <span>Balance</span>
+              <strong>{{ summaryCards[0].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
             </div>
           </div>
         </div>

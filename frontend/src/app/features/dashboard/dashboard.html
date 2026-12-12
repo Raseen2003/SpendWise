@@ -1,5 +1,10 @@
 
-<div class="dashboard-layout" [class.dark-theme]="isDarkMode">
+<div
+  class="dashboard-layout"
+  [class.dark-theme]="isDarkMode"
+  [class.drawer-open]="isExpenseDrawerOpen"
+  [class.is-activity]="mobileView === 'activity'"
+>
 
   <!-- Sidebar -->
   <aside class="sidebar">
@@ -103,6 +108,140 @@
 
     <!-- Dashboard Content -->
     <section class="dashboard-content">
+
+      <div class="mobile-greeting">
+        <div>
+          <p>Welcome back</p>
+          <h1>Hi, {{ greetingName }}!</h1>
+        </div>
+        <div class="avatar" aria-label="Account profile">
+          {{ userName.charAt(0).toUpperCase() }}
+        </div>
+      </div>
+
+      <section class="mobile-home-section" aria-label="Home overview">
+        <div class="mobile-balance-card">
+          <span>Total balance</span>
+          <strong>{{ summaryCards[0].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+          <div class="mobile-balance-breakdown">
+            <div>
+              <span>Income</span>
+              <strong>{{ summaryCards[1].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+            </div>
+            <div>
+              <span>Spent</span>
+              <strong>{{ summaryCards[2].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="mobile-category-card">
+          <div class="mobile-card-heading">
+            <h2>Where your money went</h2>
+            <span>Today {{ dailyTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+          </div>
+
+          @if (dailyCategoryBreakdown.length > 0) {
+            @for (item of dailyCategoryBreakdown; track item.category) {
+              <div class="mobile-category-item">
+                <div class="mobile-category-heading">
+                  <strong>{{ item.category }}</strong>
+                  <span>{{ item.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+                </div>
+                <div class="mobile-progress-track">
+                  <div class="mobile-progress-fill" [style.width.%]="item.percentage"></div>
+                </div>
+                <small>{{ item.percentage | number:'1.0-0' }}% of today</small>
+              </div>
+            }
+          } @else {
+            <p class="mobile-empty-state">No expenses recorded today.</p>
+          }
+        </div>
+
+        <div class="mobile-recent-card">
+          <div class="mobile-card-heading">
+            <h2>Recent</h2>
+            <button type="button" (click)="mobileView = 'activity'">See all</button>
+          </div>
+
+          @if (isLoading) {
+            <p class="mobile-empty-state">Loading transactions...</p>
+          } @else if (recentTransactions.length === 0) {
+            <p class="mobile-empty-state">No transactions yet.</p>
+          } @else {
+            @for (transaction of recentTransactions.slice(0, 3); track transaction.transactionId) {
+              <div class="mobile-transaction-item">
+                <span class="mobile-transaction-icon" [ngClass]="transaction.color">
+                  <mat-icon>{{ transaction.icon }}</mat-icon>
+                </span>
+                <div class="mobile-transaction-info">
+                  <strong>{{ transaction.title }}</strong>
+                  <span>{{ transaction.category }}</span>
+                </div>
+                <strong
+                  class="mobile-transaction-amount"
+                  [class.income-amount]="transaction.type === 'income'"
+                  [class.expense-amount]="transaction.type === 'expense'"
+                >
+                  {{ transaction.type === 'income' ? '+' : '−' }}
+                  {{ transaction.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+                </strong>
+              </div>
+            }
+          }
+        </div>
+      </section>
+
+      <section class="mobile-activity" aria-label="Activity">
+        <div class="mobile-activity-title">
+          <p>{{ selectedDate | date:'MMMM yyyy' }}</p>
+          <h1>Activity</h1>
+        </div>
+
+        <div class="mobile-activity-filters" aria-label="Filter transactions">
+          <button type="button" [class.selected]="activityFilter === 'all'" (click)="activityFilter = 'all'">All</button>
+          <button type="button" [class.selected]="activityFilter === 'expense'" (click)="activityFilter = 'expense'">Expenses</button>
+          <button type="button" [class.selected]="activityFilter === 'income'" (click)="activityFilter = 'income'">Income</button>
+        </div>
+
+        <div class="mobile-activity-card">
+          <div class="mobile-activity-date">
+            <strong>{{ isTodaySelected ? 'Today' : (selectedDate | date:'EEE') }}, {{ selectedDate | date:'d MMM' }}</strong>
+            <span>Spent {{ mobileActivityExpenseTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+          </div>
+
+          @if (isLoading) {
+            <p class="mobile-empty-state">Loading transactions...</p>
+          } @else if (mobileActivityTransactions.length === 0) {
+            <p class="mobile-empty-state">No transactions for this day.</p>
+          } @else {
+            @for (transaction of mobileActivityTransactions; track transaction.transactionId) {
+              <div class="mobile-transaction-item">
+                <span
+                  class="mobile-transaction-icon"
+                  [ngClass]="transaction.category.toLowerCase()"
+                  [class.income]="transaction.type === 'income'"
+                >
+                  <mat-icon>{{ categoryIcons[transaction.category] || 'category' }}</mat-icon>
+                </span>
+                <div class="mobile-transaction-info">
+                  <strong>{{ transaction.title }}</strong>
+                  <span>{{ transaction.category }}</span>
+                </div>
+                <strong
+                  class="mobile-transaction-amount"
+                  [class.income-amount]="transaction.type === 'income'"
+                  [class.expense-amount]="transaction.type === 'expense'"
+                >
+                  {{ transaction.type === 'income' ? '+' : '−' }}
+                  {{ transaction.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+                </strong>
+              </div>
+            }
+          }
+        </div>
+      </section>
 
       <div class="section-heading">
         <div>
@@ -428,15 +567,60 @@
 
   </main>
 
+  <nav class="mobile-bottom-nav" aria-label="Main navigation">
+    <button
+      type="button"
+      class="mobile-tab"
+      [class.active]="mobileView === 'home'"
+      [attr.aria-current]="mobileView === 'home' ? 'page' : null"
+      (click)="mobileView = 'home'"
+    >
+      <mat-icon>home</mat-icon>
+      <span>Home</span>
+    </button>
+    <button
+      type="button"
+      class="mobile-tab"
+      [class.active]="mobileView === 'activity'"
+      [attr.aria-current]="mobileView === 'activity' ? 'page' : null"
+      (click)="mobileView = 'activity'"
+    >
+      <mat-icon>list_alt</mat-icon>
+      <span>Activity</span>
+    </button>
+    <button
+      type="button"
+      class="mobile-add-button"
+      aria-label="Add transaction"
+      (click)="openExpenseDrawer()"
+    >
+      <mat-icon>add</mat-icon>
+    </button>
+    <button type="button" class="mobile-tab" disabled aria-label="Budgets (coming soon)">
+      <mat-icon>account_balance_wallet</mat-icon>
+      <span>Budgets</span>
+    </button>
+    <button type="button" class="mobile-tab" disabled aria-label="Reports (coming soon)">
+      <mat-icon>bar_chart</mat-icon>
+      <span>Reports</span>
+    </button>
+  </nav>
+
   <!-- Add Expense Drawer -->
   @if (isExpenseDrawerOpen) {
     <div class="drawer-overlay" (click)="closeExpenseDrawer()">
 
-      <div class="expense-drawer" (click)="$event.stopPropagation()">
+      <div
+        class="expense-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="transaction-drawer-title"
+        (click)="$event.stopPropagation()"
+      >
 
         <div class="drawer-header">
           <div>
-            <h2>Add Transaction</h2>
+            <h2 id="transaction-drawer-title">Add Transaction</h2>
             <p>Record your income or expense</p>
           </div>
 
@@ -444,6 +628,7 @@
             type="button"
             class="drawer-close"
             (click)="closeExpenseDrawer()"
+            aria-label="Close add transaction"
           >
             <mat-icon>close</mat-icon>
           </button>
@@ -471,13 +656,13 @@
             </button>
           </div>
 
-          <div class="form-group">
+          <div class="form-group amount-form-group">
             <label>Amount (₹)</label>
             <input
               type="number"
               name="amount"
               [(ngModel)]="transactionForm.amount"
-              placeholder="Enter amount"
+              placeholder="0"
               min="1"
               required
             />
@@ -494,9 +679,10 @@
             />
           </div>
 
-          <div class="form-group">
+          <div class="form-group category-form-group">
             <label>Category</label>
             <select
+              class="desktop-category-select"
               name="category"
               [(ngModel)]="transactionForm.category"
               required
@@ -507,6 +693,21 @@
                 <option [value]="category">{{ category }}</option>
               }
             </select>
+
+            <div class="mobile-category-grid" aria-label="Choose a category">
+              @for (category of mobileCategoryOptions; track category) {
+                <button
+                  type="button"
+                  class="mobile-category-option"
+                  [class.selected]="transactionForm.category === category"
+                  [attr.aria-pressed]="transactionForm.category === category"
+                  (click)="transactionForm.category = category"
+                >
+                  <mat-icon>{{ categoryIcons[category] || 'category' }}</mat-icon>
+                  <span>{{ category }}</span>
+                </button>
+              }
+            </div>
           </div>
 
           <div class="form-group">

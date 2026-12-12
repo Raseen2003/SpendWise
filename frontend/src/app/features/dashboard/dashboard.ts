@@ -103,6 +103,19 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     'Other'
   ];
 
+  readonly mobileCategoryOptions = [
+    'Food',
+    'Shopping',
+    'Education',
+    'Transport',
+    'Bills',
+    'Other',
+    'Entertainment',
+    'Health',
+    'Salary',
+    'Freelance'
+  ];
+
   transactionForm = {
     amount: null as number | null,
     title: '',
@@ -117,6 +130,26 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     { label: 'Budgets', icon: 'account_balance_wallet', route: '/budgets' },
     { label: 'Reports', icon: 'bar_chart', route: '/reports' }
   ];
+
+  mobileView: 'home' | 'activity' = 'home';
+  activityFilter: 'all' | 'expense' | 'income' = 'all';
+
+  get greetingName(): string {
+    return this.userName.trim().split(/\s+/)[0] || 'User';
+  }
+
+  readonly categoryIcons: Record<string, string> = {
+    Food: 'restaurant',
+    Shopping: 'shopping_bag',
+    Transport: 'directions_car',
+    Bills: 'receipt',
+    Entertainment: 'movie',
+    Health: 'medical_services',
+    Education: 'school',
+    Salary: 'payments',
+    Freelance: 'work',
+    Other: 'category'
+  };
 
   // Dashboard summary cards
   summaryCards = [
@@ -173,6 +206,31 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     amount: number;
     percentage: number;
   }> = [];
+
+  get mobileActivityTransactions(): Transaction[] {
+    return this.allTransactions
+      .filter(transaction => {
+        const isSelectedDay =
+          this.getTransactionDateString(transaction.date) === this.selectedDate;
+        const matchesFilter =
+          this.activityFilter === 'all' ||
+          transaction.type === this.activityFilter;
+
+        return isSelectedDay && matchesFilter;
+      })
+      .sort((first, second) =>
+        new Date(second.date).getTime() - new Date(first.date).getTime()
+      );
+  }
+
+  get mobileActivityExpenseTotal(): number {
+    return this.allTransactions
+      .filter(transaction =>
+        transaction.type === 'expense' &&
+        this.getTransactionDateString(transaction.date) === this.selectedDate
+      )
+      .reduce((total, transaction) => total + Number(transaction.amount), 0);
+  }
 
   // Get local date as YYYY-MM-DD
   private getLocalDateString(date: Date): string {

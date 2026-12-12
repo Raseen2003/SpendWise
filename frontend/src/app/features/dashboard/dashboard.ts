@@ -10,7 +10,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -46,6 +46,13 @@ interface Transaction {
   note?: string;
 }
 
+interface UserProfile {
+  userId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+}
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -63,9 +70,11 @@ interface Transaction {
 export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   private readonly apiUrl = 'https://spendwise-backend-bi6c.onrender.com/api/transactions';
+  private readonly profileApiUrl = 'https://spendwise-backend-bi6c.onrender.com/api/auth/me';
 
   constructor(
     private router: Router,
+    private route: ActivatedRoute,
     private http: HttpClient,
     private cdr: ChangeDetectorRef
   ) {}
@@ -77,6 +86,13 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   isLoading = true;
   isSaving = false;
   errorMessage = '';
+  isProfileOpen = false;
+  isProfileLoading = false;
+  isProfileSaving = false;
+  profileError = '';
+  profileSuccess = '';
+  profileEmail = '';
+  profileForm = { fullName: '', phone: '' };
 
   // Chart
   private incomeExpenseChart?: Chart;
@@ -232,6 +248,47 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       .reduce((total, transaction) => total + Number(transaction.amount), 0);
   }
 
+  get dailyIncomeTotal(): number {
+    return this.allTransactions
+      .filter(transaction =>
+        transaction.type === 'income' &&
+        this.getTransactionDateString(transaction.date) === this.selectedDate
+      )
+      .reduce((total, transaction) => total + Number(transaction.amount), 0);
+  }
+
+  get previousDayExpenseTotal(): number {
+    const previousDate = new Date(`${this.selectedDate}T12:00:00`);
+    previousDate.setDate(previousDate.getDate() - 1);
+    const dateKey = this.getLocalDateString(previousDate);
+
+    return this.allTransactions
+      .filter(transaction =>
+        transaction.type === 'expense' &&
+        this.getTransactionDateString(transaction.date) === dateKey
+      )
+      .reduce((total, transaction) => total + Number(transaction.amount), 0);
+  }
+
+  get dailySpendChange(): number | null {
+    const previousTotal = this.previousDayExpenseTotal;
+
+    return previousTotal > 0
+      ? ((this.dailyTotal - previousTotal) / previousTotal) * 100
+      : null;
+  }
+
+  get topDailyCategory(): { category: string; amount: number } | null {
+    const top = this.dailyCategoryBreakdown[0];
+    return top ? { category: top.category, amount: top.amount } : null;
+  }
+
+  get averageDailyExpense(): number {
+    return this.dailyExpenses.length > 0
+      ? this.dailyTotal / this.dailyExpenses.length
+      : 0;
+  }
+
   // Get local date as YYYY-MM-DD
   private getLocalDateString(date: Date): string {
     const year = date.getFullYear();
@@ -287,7 +344,15 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     const savedTheme = localStorage.getItem('spendwise-theme');
     this.isDarkMode = savedTheme === 'dark';
 
+    const queryParams = this.route.snapshot.queryParamMap;
+    this.mobileView = queryParams.get('view') === 'activity' ? 'activity' : 'home';
     this.loadDashboardData();
+
+    if (queryParams.has('profile')) {
+      this.openProfileEditor();
+    } else if (queryParams.has('action') && queryParams.get('action') === 'add') {
+      this.openExpenseDrawer();
+    }
   }
 
   ngAfterViewInit(): void {
@@ -651,6 +716,129 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.isExpenseDrawerOpen = true;
   }
 
+  openProfileEditor(): void {
+    this.isProfileOpen = true;
+    this.profileError = '';
+    this.profileSuccess = '';
+    this.profileLoadingFromStorage();
+    this.isProfileLoading = true;
+
+    this.http.get<{ success: boolean; user: UserProfile }>(
+      this.profileApiUrl,
+      { headers: this.getAuthHeaders() }
+    ).subscribe({
+      next: response => {
+        this.setProfile(response.user);
+        this.isProfileLoading = false;
+        this.cdr.detectChanges();
+      },
+      error: error => {
+        this.isProfileLoading = false;
+        this.profileError =
+          error.error?.message || 'Unable to load your profile. Please try again.';
+
+        if (error.status === 401) {
+          this.logoutWithoutConfirmation();
+        }
+
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  closeProfileEditor(): void {
+    this.isProfileOpen = false;
+
+    if (this.route.snapshot.queryParamMap.has('profile')) {
+      this.router.navigate(['/dashboard'], { replaceUrl: true });
+    }
+  }
+
+  saveProfile(): void {
+    const fullName = this.profileForm.fullName.trim();
+    const phone = this.profileForm.phone.trim();
+
+    if (fullName.length < 3) {
+      this.profileError = 'Name must be at least 3 characters.';
+      return;
+    }
+
+    this.isProfileSaving = true;
+    this.profileError = '';
+    this.profileSuccess = '';
+
+    this.http.patch<{ success: boolean; user: UserProfile }>(
+      this.profileApiUrl,
+      { fullName, phone },
+      { headers: this.getAuthHeaders() }
+    ).subscribe({
+      next: response => {
+        this.setProfile(response.user);
+        this.isProfileSaving = false;
+        this.profileSuccess = 'Profile updated successfully.';
+        this.cdr.detectChanges();
+      },
+      error: error => {
+        this.isProfileSaving = false;
+        this.profileError =
+          error.error?.message || 'Unable to save your profile. Please try again.';
+
+        if (error.status === 401) {
+          this.logoutWithoutConfirmation();
+        }
+
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  private profileLoadingFromStorage(): void {
+    const user = localStorage.getItem('user');
+
+    if (!user) {
+      this.profileEmail = '';
+      this.profileForm = { fullName: this.userName, phone: '' };
+      return;
+    }
+
+    try {
+      const profile = JSON.parse(user) as Partial<UserProfile>;
+      this.profileEmail = profile.email || '';
+      this.profileForm = {
+        fullName: profile.fullName || this.userName,
+        phone: profile.phone || ''
+      };
+    } catch {
+      this.profileEmail = '';
+      this.profileForm = { fullName: this.userName, phone: '' };
+    }
+  }
+
+  private setProfile(profile: UserProfile): void {
+    this.userName = profile.fullName;
+    this.profileEmail = profile.email;
+    this.profileForm = {
+      fullName: profile.fullName,
+      phone: profile.phone || ''
+    };
+
+    const savedUser = localStorage.getItem('user');
+    let existingUser: Record<string, unknown> = {};
+
+    if (savedUser) {
+      try {
+        existingUser = JSON.parse(savedUser) as Record<string, unknown>;
+      } catch {
+        existingUser = {};
+      }
+    }
+
+    localStorage.setItem('user', JSON.stringify({
+      ...existingUser,
+      ...profile
+    }));
+  }
+
   closeExpenseDrawer(): void {
     this.isExpenseDrawerOpen = false;
   }
@@ -678,7 +866,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     }
 
     const payload = {
-      title: this.transactionForm.title.trim(),
+      title: this.transactionForm.title.trim() ||
+        `${this.transactionForm.category} ${this.transactionType}`,
       amount: Number(this.transactionForm.amount),
       type: this.transactionType,
       category: this.transactionForm.category,

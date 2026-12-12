@@ -194,14 +194,13 @@ export class Reports implements OnInit {
 
     const previousDate = this.localDate(previous);
 
-    const previousTotal = this.sum(
-      this.allTransactions.filter(transaction =>
-        transaction.type === 'expense' &&
-        this.transactionDate(transaction.date) === previousDate
-      )
+    const previousDayExpenses = this.allTransactions.filter(transaction =>
+      transaction.type === 'expense' &&
+      this.transactionDate(transaction.date) === previousDate
     );
+    const previousTotal = this.sum(previousDayExpenses);
 
-    if (previousTotal === 0) return null;
+    if (previousDayExpenses.length === 0 || previousTotal === 0) return null;
 
     return (
       (this.dailyExpenseTotal - previousTotal) /
@@ -257,9 +256,14 @@ get localMonthForInput(): string {
 
   get averageDailySpending(): number {
     const [year, month] = this.selectedMonth.split('-').map(Number);
-    const days = new Date(year, month, 0).getDate();
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const daysElapsed = this.isCurrentMonth
+      ? new Date().getDate()
+      : daysInMonth;
 
-    return this.monthlyExpenseTotal / days;
+    return daysElapsed > 0
+      ? this.monthlyExpenseTotal / daysElapsed
+      : 0;
   }
 
   get monthlyCategories(): CategorySummary[] {
@@ -392,6 +396,18 @@ get localMonthForInput(): string {
 
     if (next <= today) {
       this.selectedDate = next;
+    }
+  }
+
+  onDateChange(date: string): void {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date <= this.todayDate) {
+      this.selectedDate = date;
+    }
+  }
+
+  onMonthChange(month: string): void {
+    if (/^\d{4}-\d{2}$/.test(month) && month <= this.localMonthForInput) {
+      this.selectedMonth = month;
     }
   }
 

@@ -6,7 +6,7 @@ const addTransaction = async (req, res) => {
   try {
     const { title, amount, type, category, date, note } = req.body;
 
-    if (!title || !amount || !type || !category || !date) {
+    if (!amount || !type || !category || !date) {
       return res.status(400).json({
         success: false,
         message: 'Please provide all required fields'
@@ -29,7 +29,9 @@ const addTransaction = async (req, res) => {
 
     const transaction = await Transaction.create({
       userId: req.user.userId,
-      title,
+      title: typeof title === 'string' && title.trim()
+        ? title.trim()
+        : `${category} ${type}`,
       amount: Number(amount),
       type,
       category,

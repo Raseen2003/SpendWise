@@ -132,8 +132,47 @@ const loginUser = async (req, res) => {
   }
 };
 
+const updateProfile = async (req, res) => {
+  try {
+    const fullName = req.body.fullName.trim();
+    const phone = req.body.phone?.trim() || null;
+
+    const user = await User.findOneAndUpdate(
+      { userId: req.user.userId },
+      { $set: { fullName, phone } },
+      { new: true, runValidators: true }
+    ).select('-password');
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      user: {
+        userId: user.userId,
+        fullName: user.fullName,
+        email: user.email,
+        phone: user.phone
+      }
+    });
+  } catch (error) {
+    console.error('Profile update error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to update profile'
+    });
+  }
+};
+
 
 module.exports = {
   registerUser,
   loginUser,
+  updateProfile
 };

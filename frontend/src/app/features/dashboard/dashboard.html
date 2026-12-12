@@ -3,6 +3,7 @@
   class="dashboard-layout"
   [class.dark-theme]="isDarkMode"
   [class.drawer-open]="isExpenseDrawerOpen"
+  [class.profile-open]="isProfileOpen"
   [class.is-activity]="mobileView === 'activity'"
 >
 
@@ -91,7 +92,12 @@
           <mat-icon>notifications_none</mat-icon>
         </button>
 
-        <div class="profile">
+        <button
+          type="button"
+          class="profile profile-trigger"
+          (click)="openProfileEditor()"
+          aria-label="Edit profile"
+        >
           <div class="avatar">
             {{ userName.charAt(0).toUpperCase() }}
           </div>
@@ -100,7 +106,7 @@
             <strong>{{ userName }}</strong>
             <small>Personal Account</small>
           </div>
-        </div>
+        </button>
 
       </div>
 
@@ -126,9 +132,14 @@
       <mat-icon>{{ isDarkMode ? 'light_mode' : 'dark_mode' }}</mat-icon>
     </button>
 
-    <div class="avatar" aria-label="Account profile">
+    <button
+      type="button"
+      class="avatar mobile-profile-button"
+      (click)="openProfileEditor()"
+      aria-label="Edit profile"
+    >
       {{ userName.charAt(0).toUpperCase() }}
-    </div>
+    </button>
   </div>
 </div>
 
@@ -149,10 +160,25 @@
           </div>
         </div>
 
+        <div class="mobile-day-selector" aria-label="Select day for insights">
+          <button type="button" (click)="previousDay()" aria-label="Previous day">
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+          <strong>{{ isTodaySelected ? 'Today' : (selectedDate | date:'EEE, d MMM') }}</strong>
+          <button
+            type="button"
+            (click)="nextDay()"
+            [disabled]="isTodaySelected"
+            aria-label="Next day"
+          >
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+
         <div class="mobile-category-card">
           <div class="mobile-card-heading">
             <h2>Where your money went</h2>
-            <span>Today {{ dailyTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+            <span>{{ dailyTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
           </div>
 
           @if (dailyCategoryBreakdown.length > 0) {
@@ -171,6 +197,44 @@
           } @else {
             <p class="mobile-empty-state">No expenses recorded today.</p>
           }
+        </div>
+
+        <div class="mobile-insights-card">
+          <div class="mobile-card-heading">
+            <h2>Daily insights</h2>
+            <mat-icon>insights</mat-icon>
+          </div>
+          <div class="mobile-insight-row">
+            <span>Compared with yesterday</span>
+            <strong>
+              @if (dailySpendChange === null) {
+                No expenses yesterday
+              } @else {
+                {{ dailySpendChange > 0 ? '+' : '' }}{{ dailySpendChange | number:'1.0-0' }}%
+              }
+            </strong>
+          </div>
+          <div class="mobile-insight-row">
+            <span>Top category</span>
+            <strong>
+              @if (topDailyCategory) {
+                {{ topDailyCategory.category }} · {{ topDailyCategory.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+              } @else {
+                No spending yet
+              }
+            </strong>
+          </div>
+          <div class="mobile-insight-row">
+            <span>Average per expense</span>
+            <strong>{{ averageDailyExpense | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+          </div>
+          <div class="mobile-insight-row">
+            <span>Net cash flow</span>
+            <strong [class.income-amount]="dailyIncomeTotal >= dailyTotal"
+              [class.expense-amount]="dailyIncomeTotal < dailyTotal">
+              {{ dailyIncomeTotal - dailyTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </strong>
+          </div>
         </div>
 
         <div class="mobile-recent-card">
@@ -412,6 +476,40 @@
 
   }
 
+  <div class="daily-insights-grid" aria-label="Daily insights">
+    <article class="daily-insight-card">
+      <span>Compared with yesterday</span>
+      <strong>
+        @if (dailySpendChange === null) {
+          No expenses yesterday
+        } @else {
+          {{ dailySpendChange > 0 ? '+' : '' }}{{ dailySpendChange | number:'1.0-0' }}%
+        }
+      </strong>
+    </article>
+    <article class="daily-insight-card">
+      <span>Top category</span>
+      <strong>
+        @if (topDailyCategory) {
+          {{ topDailyCategory.category }} · {{ topDailyCategory.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+        } @else {
+          No spending yet
+        }
+      </strong>
+    </article>
+    <article class="daily-insight-card">
+      <span>Average per expense</span>
+      <strong>{{ averageDailyExpense | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+    </article>
+    <article class="daily-insight-card">
+      <span>Net cash flow</span>
+      <strong [class.income-amount]="dailyIncomeTotal >= dailyTotal"
+        [class.expense-amount]="dailyIncomeTotal < dailyTotal">
+        {{ dailyIncomeTotal - dailyTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+      </strong>
+    </article>
+  </div>
+
   <!-- Individual Expenses -->
   <div class="daily-transactions-section">
 
@@ -634,8 +732,78 @@
 
 </nav>
 
+@if (isProfileOpen) {
+  <div class="profile-overlay" (click)="closeProfileEditor()">
+    <section
+      class="profile-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="profile-dialog-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="profile-dialog-header">
+        <div>
+          <span>ACCOUNT</span>
+          <h2 id="profile-dialog-title">Edit profile</h2>
+        </div>
+        <button type="button" (click)="closeProfileEditor()" aria-label="Close profile editor">
+          <mat-icon>close</mat-icon>
+        </button>
+      </header>
 
-  <!-- Add Expense Drawer -->
+      @if (isProfileLoading) {
+        <p class="profile-status" role="status">Loading your profile...</p>
+      }
+
+      <form #profileFormRef="ngForm" (ngSubmit)="saveProfile()">
+        <fieldset [disabled]="isProfileLoading || isProfileSaving">
+          <label for="profile-full-name">Full name</label>
+          <input
+            id="profile-full-name"
+            type="text"
+            name="fullName"
+            [(ngModel)]="profileForm.fullName"
+            minlength="3"
+            maxlength="100"
+            autocomplete="name"
+            required
+          />
+
+          <label for="profile-email">Email address</label>
+          <input id="profile-email" type="email" [value]="profileEmail" readonly />
+          <small class="profile-hint">Email is used to sign in and cannot be changed here.</small>
+
+          <label for="profile-phone">Phone number</label>
+          <input
+            id="profile-phone"
+            type="tel"
+            name="phone"
+            [(ngModel)]="profileForm.phone"
+            maxlength="20"
+            autocomplete="tel"
+            placeholder="Add a phone number"
+          />
+        </fieldset>
+
+        @if (profileError) {
+          <p class="profile-status error" role="alert">{{ profileError }}</p>
+        }
+        @if (profileSuccess) {
+          <p class="profile-status success" role="status">{{ profileSuccess }}</p>
+        }
+
+        <div class="profile-actions">
+          <button type="button" class="profile-cancel" (click)="closeProfileEditor()">Cancel</button>
+          <button type="submit" [disabled]="profileFormRef.invalid || isProfileSaving || isProfileLoading">
+            {{ isProfileSaving ? 'Saving...' : 'Save changes' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+<!-- Add Expense Drawer -->
   @if (isExpenseDrawerOpen) {
     <div class="drawer-overlay" (click)="closeExpenseDrawer()">
 
@@ -704,7 +872,6 @@
               name="title"
               [(ngModel)]="transactionForm.title"
               placeholder="e.g. Grocery shopping"
-              required
             />
           </div>
 

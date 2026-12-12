@@ -66,4 +66,48 @@ describe('Dashboard', () => {
     expect(component.mobileActivityTransactions.map(({ title }) => title))
       .toEqual(['Lunch']);
   });
+
+  it('calculates daily category, average, and comparison insights', () => {
+    component.selectedDate = '2026-12-12';
+    component.allTransactions = [
+      {
+        transactionId: 'previous-expense',
+        title: 'Coffee',
+        amount: 40,
+        type: 'expense',
+        category: 'Food',
+        date: '2026-12-11'
+      },
+      {
+        transactionId: 'today-expense-1',
+        title: 'Lunch',
+        amount: 60,
+        type: 'expense',
+        category: 'Food',
+        date: '2026-12-12'
+      },
+      {
+        transactionId: 'today-expense-2',
+        title: 'Notebook',
+        amount: 40,
+        type: 'expense',
+        category: 'Shopping',
+        date: '2026-12-12'
+      },
+      {
+        transactionId: 'today-income',
+        title: 'Pay',
+        amount: 500,
+        type: 'income',
+        category: 'Salary',
+        date: '2026-12-12'
+      }
+    ];
+    component.filterDailyExpenses();
+
+    expect(component.dailySpendChange).toBe(150);
+    expect(component.averageDailyExpense).toBe(50);
+    expect(component.topDailyCategory).toEqual({ category: 'Food', amount: 60 });
+    expect(component.dailyIncomeTotal - component.dailyTotal).toBe(400);
+  });
 });

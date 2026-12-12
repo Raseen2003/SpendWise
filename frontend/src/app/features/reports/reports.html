@@ -69,7 +69,7 @@
             <input type="date"
               [value]="selectedDate"
              [max]="todayDate"
-              (change)="selectedDate = $any($event.target).value"
+              (change)="onDateChange($any($event.target).value)"
             />
           </label>
 
@@ -263,7 +263,7 @@
             <input type="month"
               [value]="selectedMonth"
               [max]="localMonthForInput"
-              (change)="selectedMonth = $any($event.target).value"
+              (change)="onMonthChange($any($event.target).value)"
             />
           </label>
 
@@ -458,11 +458,16 @@
       <mat-icon>home</mat-icon>
       <span>Home</span>
     </a>
-    <a routerLink="/dashboard" fragment="activity">
+    <a routerLink="/dashboard" [queryParams]="{ view: 'activity' }">
       <mat-icon>list_alt</mat-icon>
       <span>Activity</span>
     </a>
-    <a routerLink="/dashboard" class="nav-add">
+    <a
+      routerLink="/dashboard"
+      [queryParams]="{ action: 'add' }"
+      class="nav-add"
+      aria-label="Add transaction"
+    >
       <mat-icon>add</mat-icon>
       <span>Add</span>
     </a>
@@ -470,7 +475,7 @@
       <mat-icon>bar_chart</mat-icon>
       <span>Reports</span>
     </a>
-    <a routerLink="/dashboard">
+    <a routerLink="/dashboard" [queryParams]="{ profile: true }">
       <mat-icon>person</mat-icon>
       <span>Profile</span>
     </a>

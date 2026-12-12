@@ -30,6 +30,13 @@ const userSchema = new mongoose.Schema(
       maxlength: 20,
       default: null
     },
+    preferences: {
+      theme: {
+        type: String,
+        enum: ['light', 'dark'],
+        default: 'light'
+      }
+    },
     password: {
       type: String,
       required: true,

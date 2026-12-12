@@ -8,6 +8,7 @@ const {
   requestPasswordReset,
   resetPassword,
   updateProfile,
+  updateThemePreference,
   changePassword,
   deactivateAccount
 } = require('../controllers/authController');
@@ -141,7 +142,10 @@ router.get('/me', protect, (req, res) => {
       userId: req.user.userId,
       fullName: req.user.fullName,
       email: req.user.email,
-      phone: req.user.phone
+      phone: req.user.phone,
+      preferences: {
+        theme: req.user.preferences?.theme || 'light'
+      }
     }
   });
 });
@@ -169,6 +173,18 @@ router.patch(
   ],
   handleValidationErrors,
   updateProfile
+);
+
+router.patch(
+  '/me/preferences',
+  protect,
+  [
+    body('theme')
+      .isIn(['light', 'dark'])
+      .withMessage('Theme must be light or dark')
+  ],
+  handleValidationErrors,
+  updateThemePreference
 );
 
 // CHANGE PASSWORD

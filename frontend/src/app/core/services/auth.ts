@@ -4,6 +4,8 @@ import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
+export type ThemePreference = 'light' | 'dark';
+
 @Injectable({
   providedIn: 'root'
 })
@@ -68,6 +70,52 @@ export class AuthService {
   // GET LOGGED-IN USER
   getProfile(): Observable<any> {
     return this.http.get(`${this.apiUrl}/me`);
+  }
+
+  getThemePreference(): ThemePreference {
+    try {
+      const user = JSON.parse(localStorage.getItem('user') || 'null') as {
+        preferences?: { theme?: unknown };
+      } | null;
+      if (user?.preferences?.theme === 'dark' || user?.preferences?.theme === 'light') {
+        return user.preferences.theme;
+      }
+    } catch {
+      // Fall back to the legacy local preference if the cached user is invalid.
+    }
+
+    return localStorage.getItem('spendwise-theme') === 'dark' ? 'dark' : 'light';
+  }
+
+  cacheThemePreference(theme: ThemePreference): void {
+    localStorage.setItem('spendwise-theme', theme);
+
+    const savedUser = localStorage.getItem('user');
+    if (!savedUser) return;
+
+    try {
+      const user = JSON.parse(savedUser) as Record<string, unknown>;
+      const preferences = user['preferences'];
+      localStorage.setItem('user', JSON.stringify({
+        ...user,
+        preferences: {
+          ...(preferences && typeof preferences === 'object' ? preferences : {}),
+          theme
+        }
+      }));
+    } catch {
+      localStorage.setItem('user', savedUser);
+    }
+  }
+
+  updateThemePreference(theme: ThemePreference): Observable<{
+    success: boolean;
+    preferences: { theme: ThemePreference };
+  }> {
+    return this.http.patch<{
+      success: boolean;
+      preferences: { theme: ThemePreference };
+    }>(`${this.apiUrl}/me/preferences`, { theme });
   }
 
   // UPDATE LOGGED-IN USER PROFILE

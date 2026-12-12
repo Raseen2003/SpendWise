@@ -31,6 +31,10 @@
 
   <main class="reports-content">
 
+    @if (themeErrorMessage) {
+      <p class="report-error-message" role="alert">{{ themeErrorMessage }}</p>
+    }
+
     <div class="report-tabs">
       <button type="button"
         [class.active]="reportType === 'daily'"

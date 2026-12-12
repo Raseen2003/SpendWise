@@ -29,6 +29,16 @@
   --border: #33434e;
 }
 
+.report-error-message {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
 .reports-header {
   display: flex;
   align-items: center;

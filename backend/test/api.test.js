@@ -117,6 +117,40 @@ describe('SpendWise Backend Security & Validation', () => {
     assert.equal(goalsRes.status, 401);
   });
 
+  it('saves the signed-in user theme preference', async () => {
+    const origFindUser = User.findOne;
+    const origUpdateUser = User.findOneAndUpdate;
+    let capturedUpdate;
+    const user = {
+      userId: 'user-1',
+      preferences: { theme: 'dark' }
+    };
+    User.findOne = () => ({
+      select: async () => ({ ...user, isActive: true })
+    });
+    User.findOneAndUpdate = async (filter, update) => {
+      capturedUpdate = { filter, update };
+      return user;
+    };
+
+    try {
+      const token = jwt.sign({ userId: 'user-1' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+      const res = await request('/api/auth/me/preferences', {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+        body: { theme: 'dark' }
+      });
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(capturedUpdate.filter, { userId: 'user-1', isActive: true });
+      assert.deepEqual(capturedUpdate.update, { $set: { 'preferences.theme': 'dark' } });
+      assert.deepEqual(res.body.preferences, { theme: 'dark' });
+    } finally {
+      User.findOne = origFindUser;
+      User.findOneAndUpdate = origUpdateUser;
+    }
+  });
+
   it('saves monthly budgets scoped to the authenticated user', async () => {
     const origFindUser = User.findOne;
     const origUpdateBudget = Budget.findOneAndUpdate;

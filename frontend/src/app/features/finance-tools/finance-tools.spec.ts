@@ -63,6 +63,28 @@ describe('FinanceTools', () => {
 
     expect(component.recurringItems).toHaveLength(1);
     expect(component.recurringItems[0].autoLog).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Rent');
+  });
+
+  it('refreshes the rendered goal list after deleting a goal', () => {
+    const goal = {
+      _id: 'goal-1',
+      name: 'Emergency fund',
+      targetAmount: 50000,
+      savedAmount: 10000,
+      targetDate: null
+    };
+    component.goals = [goal];
+    fixture.detectChanges();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    component.deleteGoal(goal);
+    const request = http.expectOne(`${environment.apiBaseUrl}/goals/${goal._id}`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush({ success: true });
+
+    expect(component.goals).toHaveLength(0);
+    expect(fixture.nativeElement.textContent).not.toContain('Emergency fund');
   });
 
   it('updates goal progress after an authenticated contribution', () => {

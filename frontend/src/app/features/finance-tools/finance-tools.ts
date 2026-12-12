@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -62,22 +62,36 @@ export class FinanceTools implements OnInit {
   completingId: string | null = null;
   contributingGoalId: string | null = null;
   errorMessage = '';
+  themeErrorMessage = '';
   successMessage = '';
 
   constructor(
     private http: HttpClient,
-    private authService: AuthService
+    private authService: AuthService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
-    this.isDarkMode = localStorage.getItem('spendwise-theme') === 'dark';
+    this.isDarkMode = this.authService.getThemePreference() === 'dark';
     this.loadRecurring();
     this.loadGoals();
   }
 
   toggleTheme(): void {
     this.isDarkMode = !this.isDarkMode;
-    localStorage.setItem('spendwise-theme', this.isDarkMode ? 'dark' : 'light');
+    const theme = this.isDarkMode ? 'dark' : 'light';
+    this.authService.cacheThemePreference(theme);
+    this.themeErrorMessage = '';
+    this.authService.updateThemePreference(theme).subscribe({
+      next: response => {
+        this.authService.cacheThemePreference(response.preferences.theme);
+      },
+      error: error => {
+        this.themeErrorMessage =
+          error.error?.message || 'Theme changed on this device but could not be saved to your account.';
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   private headers(): HttpHeaders {
@@ -95,6 +109,7 @@ export class FinanceTools implements OnInit {
 
   loadRecurring(): void {
     this.isLoadingRecurring = true;
+    this.errorMessage = '';
     this.http.get<{ recurring: RecurringItem[] }>(
       `${this.apiUrl}/recurring`,
       { headers: this.headers() }
@@ -102,17 +117,20 @@ export class FinanceTools implements OnInit {
       next: response => {
         this.recurringItems = response.recurring;
         this.isLoadingRecurring = false;
+        this.cdr.detectChanges();
       },
       error: error => {
         this.isLoadingRecurring = false;
         this.errorMessage =
           error.error?.message || 'Unable to load recurring transactions.';
+        this.cdr.detectChanges();
       }
     });
   }
 
   loadGoals(): void {
     this.isLoadingGoals = true;
+    this.errorMessage = '';
     this.http.get<{ goals: SavingsGoal[] }>(
       `${this.apiUrl}/goals`,
       { headers: this.headers() }
@@ -120,10 +138,12 @@ export class FinanceTools implements OnInit {
       next: response => {
         this.goals = response.goals;
         this.isLoadingGoals = false;
+        this.cdr.detectChanges();
       },
       error: error => {
         this.isLoadingGoals = false;
         this.errorMessage = error.error?.message || 'Unable to load savings goals.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -165,11 +185,13 @@ export class FinanceTools implements OnInit {
         };
         this.isSaving = false;
         this.successMessage = 'Recurring transaction saved.';
+        this.cdr.detectChanges();
       },
       error: error => {
         this.isSaving = false;
         this.errorMessage =
           error.error?.message || 'Unable to save this recurring transaction.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -186,10 +208,12 @@ export class FinanceTools implements OnInit {
           existing._id === item._id ? response.recurring : existing
         );
         this.successMessage = 'Recurring transaction updated.';
+        this.cdr.detectChanges();
       },
       error: error => {
         this.errorMessage =
           error.error?.message || 'Unable to update this recurring transaction.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -208,10 +232,12 @@ export class FinanceTools implements OnInit {
           existing => existing._id !== item._id
         );
         this.successMessage = 'Recurring transaction deleted.';
+        this.cdr.detectChanges();
       },
       error: error => {
         this.errorMessage =
           error.error?.message || 'Unable to delete this recurring transaction.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -250,10 +276,12 @@ export class FinanceTools implements OnInit {
         );
         this.completingId = null;
         this.successMessage = response.message;
+        this.cdr.detectChanges();
       },
       error: error => {
         this.completingId = null;
         this.errorMessage = error.error?.message || 'Unable to log this recurring transaction.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -285,10 +313,12 @@ export class FinanceTools implements OnInit {
         this.goalForm = { name: '', targetAmount: null, targetDate: '' };
         this.isSaving = false;
         this.successMessage = 'Savings goal created.';
+        this.cdr.detectChanges();
       },
       error: error => {
         this.isSaving = false;
         this.errorMessage = error.error?.message || 'Unable to create this savings goal.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -314,10 +344,12 @@ export class FinanceTools implements OnInit {
         this.contributionDrafts[goal._id] = null;
         this.contributingGoalId = null;
         this.successMessage = `Contribution added to ${goal.name}.`;
+        this.cdr.detectChanges();
       },
       error: error => {
         this.contributingGoalId = null;
         this.errorMessage = error.error?.message || 'Unable to add this contribution.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -334,9 +366,11 @@ export class FinanceTools implements OnInit {
       next: () => {
         this.goals = this.goals.filter(existing => existing._id !== goal._id);
         this.successMessage = 'Savings goal deleted.';
+        this.cdr.detectChanges();
       },
       error: error => {
         this.errorMessage = error.error?.message || 'Unable to delete this savings goal.';
+        this.cdr.detectChanges();
       }
     });
   }

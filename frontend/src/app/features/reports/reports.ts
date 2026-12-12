@@ -37,6 +37,7 @@ export class Reports implements OnInit {
   isDarkMode = false;
   isLoading = true;
   errorMessage = '';
+  themeErrorMessage = '';
 
   allTransactions: Transaction[] = [];
 
@@ -66,8 +67,7 @@ export class Reports implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.isDarkMode =
-      localStorage.getItem('spendwise-theme') === 'dark';
+    this.isDarkMode = this.authService.getThemePreference() === 'dark';
 
     if (!this.authService.getToken()) {
       this.authService.clearSession();
@@ -140,11 +140,19 @@ export class Reports implements OnInit {
 
   toggleTheme(): void {
     this.isDarkMode = !this.isDarkMode;
-
-    localStorage.setItem(
-      'spendwise-theme',
-      this.isDarkMode ? 'dark' : 'light'
-    );
+    const theme = this.isDarkMode ? 'dark' : 'light';
+    this.authService.cacheThemePreference(theme);
+    this.themeErrorMessage = '';
+    this.authService.updateThemePreference(theme).subscribe({
+      next: response => {
+        this.authService.cacheThemePreference(response.preferences.theme);
+      },
+      error: error => {
+        this.themeErrorMessage =
+          error.error?.message || 'Theme changed on this device but could not be saved to your account.';
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   get dailyTransactions(): Transaction[] {

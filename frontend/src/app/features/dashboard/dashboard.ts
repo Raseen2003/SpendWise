@@ -607,8 +607,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.loadBudgets();
     this.loadRecurringReminders();
 
-    const savedTheme = localStorage.getItem('spendwise-theme');
-    this.isDarkMode = savedTheme === 'dark';
+    this.isDarkMode = this.authService.getThemePreference() === 'dark';
 
     this.routeDataSub = this.route.data.subscribe(data => {
       const section = data['section'];
@@ -656,10 +655,12 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       next: response => {
         this.recurringReminders = response.recurring;
         this.recurringReminderError = '';
+        this.cdr.detectChanges();
       },
       error: error => {
         this.recurringReminderError =
           error.error?.message || 'Unable to load recurring transaction dates.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -995,6 +996,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
         if (hasRemoteRecord) {
           this.setBudgets(remoteBudgets);
           this.isLoadingBudgets = false;
+          this.cdr.detectChanges();
           return;
         }
 
@@ -1008,12 +1010,14 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
             next: saved => {
               this.setBudgets(saved.budget?.categories || legacyBudgets);
               this.isLoadingBudgets = false;
+              this.cdr.detectChanges();
             },
             error: error => {
               this.budgetErrorMessage =
                 error.error?.message || 'Unable to sync your saved budgets.';
               this.setBudgets(legacyBudgets);
               this.isLoadingBudgets = false;
+              this.cdr.detectChanges();
             }
           });
           return;
@@ -1021,11 +1025,13 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
         this.setBudgets({});
         this.isLoadingBudgets = false;
+        this.cdr.detectChanges();
       },
       error: error => {
         this.budgetErrorMessage =
           error.error?.message || 'Unable to load budgets from your account.';
         this.isLoadingBudgets = false;
+        this.cdr.detectChanges();
       }
     });
   }
@@ -1053,11 +1059,13 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
         localStorage.setItem(this.getBudgetStorageKey(), JSON.stringify(this.budgets));
         this.isSavingBudgets = false;
         this.budgetSavedMessage = 'Monthly budgets saved to your account.';
+        this.cdr.detectChanges();
       },
       error: error => {
         this.isSavingBudgets = false;
         this.budgetErrorMessage =
           error.error?.message || 'Unable to save budgets. Please try again.';
+        this.cdr.detectChanges();
       }
     });
   }
@@ -1634,13 +1642,20 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   toggleTheme(): void {
     this.isDarkMode = !this.isDarkMode;
-
-    localStorage.setItem(
-      'spendwise-theme',
-      this.isDarkMode ? 'dark' : 'light'
-    );
+    const theme = this.isDarkMode ? 'dark' : 'light';
+    this.authService.cacheThemePreference(theme);
 
     this.updateChartTheme();
+    this.authService.updateThemePreference(theme).subscribe({
+      next: response => {
+        this.authService.cacheThemePreference(response.preferences.theme);
+      },
+      error: error => {
+        this.errorMessage =
+          error.error?.message || 'Theme changed on this device but could not be saved to your account.';
+        this.cdr.detectChanges();
+      }
+    });
   }
 
   updateChartTheme(): void {

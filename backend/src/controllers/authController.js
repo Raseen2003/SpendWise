@@ -12,7 +12,10 @@ const formatUserResponse = (user) => ({
   userId: user.userId,
   fullName: user.fullName,
   email: user.email,
-  phone: user.phone
+  phone: user.phone,
+  preferences: {
+    theme: user.preferences?.theme || 'light'
+  }
 });
 
 // REGISTER USER
@@ -239,6 +242,36 @@ const updateProfile = async (req, res) => {
   }
 };
 
+const updateThemePreference = async (req, res) => {
+  try {
+    const user = await User.findOneAndUpdate(
+      { userId: req.user.userId, isActive: true },
+      { $set: { 'preferences.theme': req.body.theme } },
+      { new: true, runValidators: true }
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      preferences: {
+        theme: user.preferences?.theme || 'light'
+      }
+    });
+  } catch (error) {
+    console.error('Theme preference update error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to save your theme preference'
+    });
+  }
+};
+
 // CHANGE PASSWORD
 const changePassword = async (req, res) => {
   try {
@@ -337,6 +370,7 @@ module.exports = {
   requestPasswordReset,
   resetPassword,
   updateProfile,
+  updateThemePreference,
   changePassword,
   deactivateAccount
 };

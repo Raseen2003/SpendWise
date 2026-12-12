@@ -131,6 +131,11 @@ describe('Reports', () => {
     fixture.nativeElement.querySelectorAll('.report-tabs button')[0].click();
     await fixture.whenStable();
     fixture.nativeElement.querySelector('.theme-button').click();
+    const themeRequest = httpTestingController.expectOne(
+      'https://spendwise-backend-bi6c.onrender.com/api/auth/me/preferences'
+    );
+    expect(themeRequest.request.method).toBe('PATCH');
+    themeRequest.flush({ success: true, preferences: { theme: 'dark' } });
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('Lunch');
     expect(fixture.nativeElement.textContent).not.toContain('Transport');

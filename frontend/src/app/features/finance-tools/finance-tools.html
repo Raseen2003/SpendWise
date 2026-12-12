@@ -48,6 +48,9 @@
     @if (successMessage) {
       <p class="status-message success" role="status">{{ successMessage }}</p>
     }
+    @if (themeErrorMessage) {
+      <p class="status-message error" role="alert">{{ themeErrorMessage }}</p>
+    }
 
     @if (activeTab === 'recurring') {
       <section class="tool-intro">

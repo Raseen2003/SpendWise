@@ -68,6 +68,9 @@ export class Login {
         }
         if (response?.user) {
           localStorage.setItem('user', JSON.stringify(response.user));
+          this.authService.cacheThemePreference(
+            response.user.preferences?.theme === 'dark' ? 'dark' : 'light'
+          );
         }
 
         this.successMessage = 'Login successful!';

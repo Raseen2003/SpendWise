@@ -42,8 +42,13 @@ export class AuthService {
   }
 
   // LOGOUT
-  logout(): void {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-  }
+
+logout(): void {
+  localStorage.removeItem('token');
+  localStorage.removeItem('authToken');
+  localStorage.removeItem('user');
+  localStorage.removeItem('userName');
+  localStorage.removeItem('userRole');
+}
+
 }

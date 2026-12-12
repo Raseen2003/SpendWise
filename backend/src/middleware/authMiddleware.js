@@ -41,6 +41,12 @@ const protect = async (req, res, next) => {
     }
 
     // Attach user to request
+    console.log('AUTHENTICATED USER:', {
+  database: User.db.name,
+  collection: User.collection.name,
+  userId: user.userId,
+  email: user.email
+});
     req.user = user;
 
     next();

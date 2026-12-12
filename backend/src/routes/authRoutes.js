@@ -32,7 +32,7 @@ router.post(
 
     body('phone')
       .optional({ values: 'falsy' })
-      .isString()
+      .isString() 
       .withMessage('Phone must be a string')
   ],
 

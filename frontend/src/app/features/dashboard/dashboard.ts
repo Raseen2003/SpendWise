@@ -4,23 +4,54 @@ import {
   OnInit,
   AfterViewInit,
   OnDestroy,
-  ElementRef,
-  ViewChild
+  ChangeDetectorRef
 } from '@angular/core';
 
 import { CommonModule } from '@angular/common';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { FormsModule, NgForm } from '@angular/forms';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 
-import Chart from 'chart.js/auto';
+import {
+  Chart,
+  BarController,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  Tooltip,
+  Legend,
+  Title
+} from 'chart.js';
+
+Chart.register(
+  BarController,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  Tooltip,
+  Legend,
+  Title
+);
+
+interface Transaction {
+  transactionId: string;
+  title: string;
+  amount: number;
+  type: 'income' | 'expense';
+  category: string;
+  date: string;
+  note?: string;
+}
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     RouterLink,
     RouterLinkActive,
     MatIconModule,
@@ -31,14 +62,55 @@ import Chart from 'chart.js/auto';
 })
 export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
-  @ViewChild('incomeExpenseCanvas')
-  chartCanvas!: ElementRef<HTMLCanvasElement>;
+  private readonly apiUrl = 'http://localhost:5000/api/transactions';
 
-  private incomeExpenseChart?: Chart;
+  constructor(
+    private router: Router,
+    private http: HttpClient,
+    private cdr: ChangeDetectorRef
+  ) {}
 
+  // General dashboard
   isDarkMode = false;
   userName = 'User';
 
+  isLoading = true;
+  isSaving = false;
+  errorMessage = '';
+
+  // Chart
+  private incomeExpenseChart?: Chart;
+
+  private chartLabels: string[] = [];
+  private incomeChartData: number[] = [];
+  private expenseChartData: number[] = [];
+
+  // Expense drawer
+  isExpenseDrawerOpen = false;
+
+  transactionType: 'expense' | 'income' = 'expense';
+
+  categories = [
+    'Food',
+    'Shopping',
+    'Transport',
+    'Bills',
+    'Entertainment',
+    'Health',
+    'Education',
+    'Salary',
+    'Freelance',
+    'Other'
+  ];
+
+  transactionForm = {
+    amount: null as number | null,
+    title: '',
+    category: '',
+    date: this.getLocalDateString(new Date())
+  };
+
+  // Sidebar navigation
   navigationItems = [
     { label: 'Dashboard', icon: 'dashboard', route: '/dashboard' },
     { label: 'Transactions', icon: 'receipt_long', route: '/transactions' },
@@ -46,162 +118,692 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     { label: 'Reports', icon: 'bar_chart', route: '/reports' }
   ];
 
+  // Dashboard summary cards
   summaryCards = [
     {
       title: 'Total Balance',
-      amount: 125000,
+      amount: 0,
       icon: 'account_balance_wallet',
       color: 'balance',
-      description: 'Available balance'
+      description: 'Available balance this month'
     },
     {
       title: 'Total Income',
-      amount: 60000,
+      amount: 0,
       icon: 'trending_up',
       color: 'income',
       description: 'This month'
     },
     {
       title: 'Total Expenses',
-      amount: 14500,
+      amount: 0,
       icon: 'trending_down',
       color: 'expense',
       description: 'This month'
     },
     {
       title: 'Savings',
-      amount: 45500,
+      amount: 0,
       icon: 'savings',
       color: 'savings',
       description: 'Saved this month'
     }
   ];
 
-  // Monthly chart data
-  chartMonths = ['January', 'February', 'March', 'April', 'May', 'June'];
+  // Recent transactions
+  recentTransactions: Array<Transaction & {
+    icon: string;
+    color: string;
+  }> = [];
 
-  incomeData = [45000, 52000, 48000, 65000, 58000, 60000];
+  // ==========================================
+  // DAILY EXPENSE TRACKER
+  // ==========================================
 
-  expenseData = [22000, 28000, 25000, 35000, 30000, 14500];
+  allTransactions: Transaction[] = [];
 
-  ngOnInit() {
+  selectedDate = this.getLocalDateString(new Date());
 
-    // Get logged-in user
+  dailyExpenses: Transaction[] = [];
+
+  dailyTotal = 0;
+
+  dailyCategoryBreakdown: Array<{
+    category: string;
+    amount: number;
+    percentage: number;
+  }> = [];
+
+  // Get local date as YYYY-MM-DD
+  private getLocalDateString(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  }
+
+  // Safely extract date without timezone shifting
+  private getTransactionDateString(dateValue: string): string {
+    if (!dateValue) {
+      return '';
+    }
+
+    // MongoDB date-only values
+    if (/^\d{4}-\d{2}-\d{2}/.test(dateValue)) {
+      return dateValue.substring(0, 10);
+    }
+
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) {
+      return '';
+    }
+
+    return this.getLocalDateString(date);
+  }
+
+  // ==========================================
+  // COMPONENT INITIALIZATION
+  // ==========================================
+
+  ngOnInit(): void {
+    const token = localStorage.getItem('token');
+
+    if (!token) {
+      this.router.navigate(['/login']);
+      return;
+    }
+
     const user = localStorage.getItem('user');
 
     if (user) {
-      const userData = JSON.parse(user);
-      this.userName = userData.fullName || 'User';
+      try {
+        const userData = JSON.parse(user);
+        this.userName = userData.fullName || 'User';
+      } catch {
+        this.userName = 'User';
+      }
     }
 
-    // Restore saved theme
     const savedTheme = localStorage.getItem('spendwise-theme');
-
     this.isDarkMode = savedTheme === 'dark';
+
+    this.loadDashboardData();
   }
 
-  ngAfterViewInit() {
+  ngAfterViewInit(): void {
     this.createIncomeExpenseChart();
   }
 
-  createIncomeExpenseChart() {
+  // ==========================================
+  // AUTHENTICATION
+  // ==========================================
 
-    if (!this.chartCanvas) return;
+  private getAuthHeaders(): HttpHeaders {
+    const token = localStorage.getItem('token');
 
-    // Destroy previous chart if it exists
-    this.incomeExpenseChart?.destroy();
+    return new HttpHeaders({
+      Authorization: `Bearer ${token}`
+    });
+  }
 
-    const textColor = this.isDarkMode ? '#cbd5e1' : '#64748b';
-    const gridColor = this.isDarkMode ? '#334155' : '#e2e8f0';
+  logout(): void {
+    const confirmed = window.confirm(
+      'Are you sure you want to log out of SpendWise?'
+    );
 
-    this.incomeExpenseChart = new Chart(
-      this.chartCanvas.nativeElement,
-      {
-        type: 'bar',
+    if (!confirmed) {
+      return;
+    }
 
-        data: {
-          labels: this.chartMonths,
+    this.logoutWithoutConfirmation();
+  }
 
-          datasets: [
-            {
-              label: 'Income',
-              data: this.incomeData,
-              backgroundColor: '#0f766e',
-              borderRadius: 6,
-              barThickness: 18
-            },
-            {
-              label: 'Expenses',
-              data: this.expenseData,
-              backgroundColor: '#f97316',
-              borderRadius: 6,
-              barThickness: 18
+  private logoutWithoutConfirmation(): void {
+    localStorage.removeItem('token');
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('user');
+    localStorage.removeItem('userName');
+    localStorage.removeItem('userRole');
+
+    this.router.navigate(['/login']);
+  }
+
+  // ==========================================
+  // LOAD DASHBOARD DATA
+  // ==========================================
+
+  loadDashboardData(): void {
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    // Load monthly summary
+    this.http.get<any>(
+      `${this.apiUrl}/summary`,
+      { headers: this.getAuthHeaders() }
+    ).subscribe({
+      next: (response) => {
+        console.log('Summary API response:', response);
+
+        if (response.success && response.summary) {
+          const summary = response.summary;
+
+          this.summaryCards[0].amount = Number(summary.balance ?? 0);
+          this.summaryCards[1].amount = Number(summary.totalIncome ?? 0);
+          this.summaryCards[2].amount = Number(summary.totalExpenses ?? 0);
+          this.summaryCards[3].amount = Number(summary.savings ?? 0);
+        }
+
+        this.cdr.detectChanges();
+      },
+
+      error: (error) => {
+        console.error('Summary loading error:', error);
+
+        this.errorMessage =
+          error.error?.message || 'Unable to load financial summary.';
+
+        if (error.status === 401) {
+          this.logoutWithoutConfirmation();
+        }
+
+        this.cdr.detectChanges();
+      }
+    });
+
+    // Load all transactions
+    this.http.get<any>(
+      this.apiUrl,
+      { headers: this.getAuthHeaders() }
+    ).subscribe({
+      next: (response) => {
+        console.log('Transactions API response:', response);
+
+        const transactions: Transaction[] =
+          response.transactions || [];
+
+        this.allTransactions = transactions;
+
+        // Update recent transactions
+        this.setRecentTransactions(transactions);
+
+        // Update daily expense tracker
+        this.filterDailyExpenses();
+
+        // Update monthly chart
+        this.prepareMonthlyChart(transactions);
+
+        this.isLoading = false;
+
+        this.updateIncomeExpenseChart();
+
+        this.cdr.detectChanges();
+      },
+
+      error: (error) => {
+        console.error('Transactions loading error:', error);
+
+        this.isLoading = false;
+
+        this.errorMessage =
+          error.error?.message || 'Unable to load transactions.';
+
+        if (error.status === 401) {
+          this.logoutWithoutConfirmation();
+        }
+
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  // ==========================================
+  // DAILY EXPENSE TRACKER
+  // ==========================================
+
+  filterDailyExpenses(): void {
+
+    // Get expenses for selected date
+    this.dailyExpenses = this.allTransactions.filter(transaction => {
+
+      if (transaction.type !== 'expense') {
+        return false;
+      }
+
+      const transactionDate =
+        this.getTransactionDateString(transaction.date);
+
+      return transactionDate === this.selectedDate;
+    });
+
+    // Calculate total daily expenses
+    this.dailyTotal = this.dailyExpenses.reduce(
+      (total, transaction) =>
+        total + Number(transaction.amount),
+      0
+    );
+
+    // Calculate category-wise spending
+    const categoryTotals: Record<string, number> = {};
+
+    this.dailyExpenses.forEach(transaction => {
+      const category = transaction.category || 'Other';
+
+      categoryTotals[category] =
+        (categoryTotals[category] || 0) +
+        Number(transaction.amount);
+    });
+
+    this.dailyCategoryBreakdown = Object.entries(categoryTotals)
+      .map(([category, amount]) => ({
+        category,
+        amount,
+        percentage: this.dailyTotal > 0
+          ? (amount / this.dailyTotal) * 100
+          : 0
+      }))
+      .sort((a, b) => b.amount - a.amount);
+
+    this.cdr.detectChanges();
+  }
+
+  // Change selected date from date picker
+  onDailyDateChange(date: string): void {
+    if (!date) {
+      return;
+    }
+
+    this.selectedDate = date;
+    this.filterDailyExpenses();
+  }
+
+  // Previous day
+  previousDay(): void {
+    const date = new Date(`${this.selectedDate}T12:00:00`);
+
+    date.setDate(date.getDate() - 1);
+
+    this.selectedDate = this.getLocalDateString(date);
+
+    this.filterDailyExpenses();
+  }
+
+  // Next day
+  nextDay(): void {
+    const date = new Date(`${this.selectedDate}T12:00:00`);
+
+    date.setDate(date.getDate() + 1);
+
+    const today = this.getLocalDateString(new Date());
+    const nextDate = this.getLocalDateString(date);
+
+    // Don't allow selecting a future date
+    if (nextDate > today) {
+      return;
+    }
+
+    this.selectedDate = nextDate;
+
+    this.filterDailyExpenses();
+  }
+
+  // Return to today
+  goToToday(): void {
+    this.selectedDate = this.getLocalDateString(new Date());
+
+    this.filterDailyExpenses();
+  }
+
+  // Check whether selected date is today
+  get isTodaySelected(): boolean {
+    return this.selectedDate === this.getLocalDateString(new Date());
+  }
+
+  // ==========================================
+  // RECENT TRANSACTIONS
+  // ==========================================
+
+  private setRecentTransactions(
+    transactions: Transaction[]
+  ): void {
+
+    this.recentTransactions = transactions
+      .slice(0, 5)
+      .map(transaction => {
+
+        const category = transaction.category;
+
+        const categoryIcons: Record<string, string> = {
+          Food: 'restaurant',
+          Shopping: 'shopping_bag',
+          Transport: 'directions_car',
+          Bills: 'receipt',
+          Entertainment: 'movie',
+          Health: 'medical_services',
+          Education: 'school',
+          Salary: 'payments',
+          Freelance: 'work',
+          Other: 'category'
+        };
+
+        const categoryColors: Record<string, string> = {
+          Food: 'food',
+          Shopping: 'shopping',
+          Transport: 'shopping',
+          Bills: 'bills',
+          Salary: 'salary',
+          Freelance: 'salary'
+        };
+
+        return {
+          ...transaction,
+          amount: Number(transaction.amount),
+
+          icon: categoryIcons[category] || 'category',
+
+          color: transaction.type === 'income'
+            ? 'salary'
+            : categoryColors[category] || 'shopping'
+        };
+      });
+  }
+
+  // ==========================================
+  // MONTHLY CHART DATA
+  // ==========================================
+
+  private prepareMonthlyChart(
+    transactions: Transaction[]
+  ): void {
+
+    const monthlyData: Record<string, {
+      income: number;
+      expense: number;
+    }> = {};
+
+    const now = new Date();
+
+    // Prepare last seven months
+    for (let i = 6; i >= 0; i--) {
+
+      const date = new Date(
+        now.getFullYear(),
+        now.getMonth() - i,
+        1
+      );
+
+      const key = `${date.getFullYear()}-${String(
+        date.getMonth() + 1
+      ).padStart(2, '0')}`;
+
+      monthlyData[key] = {
+        income: 0,
+        expense: 0
+      };
+    }
+
+    transactions.forEach(transaction => {
+
+      const dateKey =
+        this.getTransactionDateString(transaction.date);
+
+      if (!dateKey) {
+        return;
+      }
+
+      const key = dateKey.substring(0, 7);
+
+      if (!monthlyData[key]) {
+        return;
+      }
+
+      if (transaction.type === 'income') {
+        monthlyData[key].income += Number(transaction.amount);
+      } else {
+        monthlyData[key].expense += Number(transaction.amount);
+      }
+    });
+
+    this.chartLabels = Object.keys(monthlyData).map(key => {
+
+      const [year, month] = key.split('-').map(Number);
+
+      return new Date(year, month - 1, 1).toLocaleDateString(
+        'en-IN',
+        { month: 'short' }
+      );
+    });
+
+    this.incomeChartData = Object.values(monthlyData).map(
+      item => item.income
+    );
+
+    this.expenseChartData = Object.values(monthlyData).map(
+      item => item.expense
+    );
+  }
+
+  // ==========================================
+  // ADD TRANSACTION DRAWER
+  // ==========================================
+
+  openExpenseDrawer(): void {
+    this.errorMessage = '';
+    this.isExpenseDrawerOpen = true;
+  }
+
+  closeExpenseDrawer(): void {
+    this.isExpenseDrawerOpen = false;
+  }
+
+  resetTransactionForm(): void {
+    this.transactionType = 'expense';
+
+    this.transactionForm = {
+      amount: null,
+      title: '',
+      category: '',
+      date: this.getLocalDateString(new Date())
+    };
+  }
+
+  // Save transaction to MongoDB
+  saveTransaction(form: NgForm): void {
+
+    if (
+      form.invalid ||
+      !this.transactionForm.amount ||
+      this.transactionForm.amount <= 0
+    ) {
+      return;
+    }
+
+    const payload = {
+      title: this.transactionForm.title.trim(),
+      amount: Number(this.transactionForm.amount),
+      type: this.transactionType,
+      category: this.transactionForm.category,
+      date: this.transactionForm.date
+    };
+
+    this.isSaving = true;
+    this.errorMessage = '';
+
+    this.http.post<any>(
+      this.apiUrl,
+      payload,
+      { headers: this.getAuthHeaders() }
+    ).subscribe({
+
+      next: (response) => {
+
+        this.isSaving = false;
+
+        if (response.success) {
+
+          this.closeExpenseDrawer();
+
+          this.resetTransactionForm();
+
+          form.resetForm();
+
+          this.cdr.detectChanges();
+
+          // Reload actual data from MongoDB
+          this.loadDashboardData();
+        }
+      },
+
+      error: (error) => {
+
+        this.isSaving = false;
+
+        console.error('Transaction save error:', error);
+
+        this.errorMessage =
+          error.error?.message || 'Unable to save transaction.';
+
+        if (error.status === 401) {
+          this.logoutWithoutConfirmation();
+        }
+
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  // ==========================================
+  // CHART CREATION
+  // ==========================================
+
+  createIncomeExpenseChart(): void {
+
+    const canvas = document.getElementById(
+      'incomeExpenseChart'
+    ) as HTMLCanvasElement;
+
+    if (!canvas) {
+      return;
+    }
+
+    const textColor = this.isDarkMode
+      ? '#cbd5e1'
+      : '#64748b';
+
+    const gridColor = this.isDarkMode
+      ? '#334155'
+      : '#e2e8f0';
+
+    this.incomeExpenseChart = new Chart(canvas, {
+
+      type: 'bar',
+
+      data: {
+        labels: this.chartLabels,
+
+        datasets: [
+          {
+            label: 'Income',
+            data: this.incomeChartData,
+            backgroundColor: '#0f766e',
+            borderRadius: 6,
+            barThickness: 16
+          },
+          {
+            label: 'Expenses',
+            data: this.expenseChartData,
+            backgroundColor: '#f59e0b',
+            borderRadius: 6,
+            barThickness: 16
+          }
+        ]
+      },
+
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        plugins: {
+
+          legend: {
+            position: 'top',
+            align: 'end',
+
+            labels: {
+              color: textColor,
+              usePointStyle: true,
+              boxWidth: 8,
+              padding: 20
             }
-          ]
+          },
+
+          tooltip: {
+            callbacks: {
+              label: (context) => {
+
+                const amount = context.parsed.y ?? 0;
+
+                return `${context.dataset.label}: ₹${amount.toLocaleString('en-IN')}`;
+              }
+            }
+          }
         },
 
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
+        scales: {
 
-          interaction: {
-            mode: 'index',
-            intersect: false
-          },
-
-          plugins: {
-            legend: {
-              position: 'top',
-              align: 'end',
-
-              labels: {
-                color: textColor,
-                usePointStyle: true,
-                pointStyle: 'circle',
-                padding: 20
-              }
+          x: {
+            grid: {
+              display: false
             },
 
-            tooltip: {
-              callbacks: {
-                label: (context) => {
-                  const value = context.parsed.y ?? 0;
-
-                  return `${context.dataset.label}: ₹${value.toLocaleString('en-IN')}`;
-                }
-              }
+            ticks: {
+              color: textColor
             }
           },
 
-          scales: {
-            x: {
-              grid: {
-                display: false
-              },
-              ticks: {
-                color: textColor
-              }
+          y: {
+            beginAtZero: true,
+
+            grid: {
+              color: gridColor
             },
 
-            y: {
-              beginAtZero: true,
+            ticks: {
+              color: textColor,
 
-              ticks: {
-                color: textColor,
-                callback: (value) => `₹${Number(value) / 1000}k`
-              },
-
-              grid: {
-                color: gridColor
-              }
+              callback: (value) =>
+                `₹${Number(value).toLocaleString('en-IN')}`
             }
           }
         }
       }
-    );
+    });
   }
 
-  toggleTheme() {
+  // Refresh chart with API data
+  private updateIncomeExpenseChart(): void {
+
+    if (!this.incomeExpenseChart) {
+      return;
+    }
+
+    this.incomeExpenseChart.data.labels = this.chartLabels;
+
+    this.incomeExpenseChart.data.datasets[0].data =
+      this.incomeChartData;
+
+    this.incomeExpenseChart.data.datasets[1].data =
+      this.expenseChartData;
+
+    this.incomeExpenseChart.update();
+  }
+
+  // ==========================================
+  // THEME
+  // ==========================================
+
+  toggleTheme(): void {
 
     this.isDarkMode = !this.isDarkMode;
 
@@ -210,11 +812,52 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       this.isDarkMode ? 'dark' : 'light'
     );
 
-    // Recreate chart with updated theme colors
-    this.createIncomeExpenseChart();
+    this.updateChartTheme();
   }
 
-  ngOnDestroy() {
+  updateChartTheme(): void {
+
+    if (!this.incomeExpenseChart) {
+      return;
+    }
+
+    const textColor = this.isDarkMode
+      ? '#cbd5e1'
+      : '#64748b';
+
+    const gridColor = this.isDarkMode
+      ? '#334155'
+      : '#e2e8f0';
+
+    const scales = this.incomeExpenseChart.options.scales;
+
+    if (scales?.['x']?.ticks) {
+      scales['x'].ticks.color = textColor;
+    }
+
+    if (scales?.['y']?.ticks) {
+      scales['y'].ticks.color = textColor;
+    }
+
+    if (scales?.['y']?.grid) {
+      scales['y'].grid.color = gridColor;
+    }
+
+    const legend =
+      this.incomeExpenseChart.options.plugins?.legend;
+
+    if (legend?.labels) {
+      legend.labels.color = textColor;
+    }
+
+    this.incomeExpenseChart.update();
+  }
+
+  // ==========================================
+  // COMPONENT DESTROY
+  // ==========================================
+
+  ngOnDestroy(): void {
     this.incomeExpenseChart?.destroy();
   }
 }

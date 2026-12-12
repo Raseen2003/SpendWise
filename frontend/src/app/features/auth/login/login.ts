@@ -64,9 +64,12 @@ export class Login {
         localStorage.setItem('token', response.token);
         localStorage.setItem('user', JSON.stringify(response.user));
 
-        this.successMessage = 'Login successful!';
+    this.successMessage = 'Login successful!';
 
-        console.log('Login successful:', response);
+console.log('Login successful:', response);
+
+// Navigate to dashboard after successful login
+this.router.navigate(['/dashboard']);
 
         // Dashboard navigation will be added after creating the dashboard.
       },

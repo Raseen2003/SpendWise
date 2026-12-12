@@ -1,0 +1,14 @@
+warning: in the working copy of 'frontend/src/app/core/services/auth.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/features/auth/login/login.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/features/dashboard/dashboard.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/features/dashboard/dashboard.ts', LF will be replaced by CRLF the next time Git touches it
+ backend/src/app.js                                 |    2 [32m+[m
+ backend/src/controllers/authController.js          |    2 [32m+[m[31m-[m
+ backend/src/middleware/authMiddleware.js           |    6 [32m+[m
+ backend/src/routes/authRoutes.js                   |    2 [32m+[m[31m-[m
+ frontend/src/app/core/services/auth.ts             |   13 [32m+[m[31m-[m
+ frontend/src/app/features/auth/login/login.ts      |    7 [32m+[m[31m-[m
+ frontend/src/app/features/dashboard/dashboard.html |  454 [32m++++++++[m[31m-[m
+ frontend/src/app/features/dashboard/dashboard.scss | 1042 [32m++++++++++++++++++[m[31m--[m
+ frontend/src/app/features/dashboard/dashboard.ts   |  837 [32m++++++++++++++[m[31m--[m
+ 9 files changed, 2128 insertions(+), 237 deletions(-)

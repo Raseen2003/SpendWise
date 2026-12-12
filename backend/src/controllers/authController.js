@@ -6,7 +6,7 @@ const jwt = require('jsonwebtoken');
 // REGISTER USER
 const registerUser = async (req, res) => {
   try {
-    const { fullName, email, phone, password } = req.body;
+    const { fullName, email, phone, password } = req.body; 
 
     // Check required fields
     if (!fullName || !email || !password) {

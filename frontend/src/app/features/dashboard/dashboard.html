@@ -24,22 +24,35 @@
         </a>
       }
 
-      <button class="nav-item add-expense" type="button">
+      <button
+        class="nav-item add-expense"
+        type="button"
+        (click)="openExpenseDrawer()"
+      >
         <mat-icon>add_circle</mat-icon>
         <span>Add Expense</span>
       </button>
-
     </div>
 
     <div class="sidebar-bottom">
+
       <button class="nav-item" type="button">
         <mat-icon>settings</mat-icon>
         <span>Settings</span>
       </button>
+
+      <button
+        class="nav-item logout-btn"
+        type="button"
+        (click)="logout()"
+      >
+        <mat-icon>logout</mat-icon>
+        <span>Logout</span>
+      </button>
+
     </div>
 
   </aside>
-
 
   <!-- Main Content -->
   <main class="main-content">
@@ -49,14 +62,11 @@
 
       <div>
         <h2>Dashboard</h2>
-        <p>
-          Welcome back, {{ userName }}! Here's your financial overview.
-        </p>
+        <p>Welcome back, {{ userName }}! Here's your financial overview.</p>
       </div>
 
       <div class="topbar-right">
 
-        <!-- Theme Toggle -->
         <button
           mat-icon-button
           type="button"
@@ -68,18 +78,11 @@
           </mat-icon>
         </button>
 
-        <!-- Notifications -->
-        <button
-          mat-icon-button
-          type="button"
-          aria-label="Notifications"
-        >
+        <button mat-icon-button type="button" aria-label="Notifications">
           <mat-icon>notifications_none</mat-icon>
         </button>
 
-        <!-- Profile -->
         <div class="profile">
-
           <div class="avatar">
             {{ userName.charAt(0).toUpperCase() }}
           </div>
@@ -88,13 +91,11 @@
             <strong>{{ userName }}</strong>
             <small>Personal Account</small>
           </div>
-
         </div>
 
       </div>
 
     </header>
-
 
     <!-- Dashboard Content -->
     <section class="dashboard-content">
@@ -104,33 +105,26 @@
           <h2>Dashboard Overview</h2>
           <p>Here's what's happening with your money.</p>
         </div>
-
-        <span class="demo-label">Demo Data</span>
       </div>
 
+      @if (errorMessage) {
+        <p class="empty-transactions">{{ errorMessage }}</p>
+      }
 
       <!-- Summary Cards -->
       <div class="summary-grid">
 
         @for (card of summaryCards; track card.title) {
-
           <div class="summary-card">
 
             <div class="card-top">
-
-              <div class="card-icon" [ngClass]="card.color">
+              <span class="card-icon" [ngClass]="card.color">
                 <mat-icon>{{ card.icon }}</mat-icon>
-              </div>
+              </span>
 
-              <button
-                mat-icon-button
-                type="button"
-                class="more-button"
-                aria-label="More information"
-              >
+              <button mat-icon-button type="button" aria-label="More information">
                 <mat-icon>more_horiz</mat-icon>
               </button>
-
             </div>
 
             <p class="summary-label">{{ card.title }}</p>
@@ -144,49 +138,411 @@
             </p>
 
           </div>
-
         }
 
       </div>
+     
+  
+     
+<!-- Daily Expense Tracker -->
+<div class="daily-expense-card">
 
+  <div class="daily-expense-header">
+    <div>
+      <h3>Daily Expense Tracker</h3>
+      <p>Understand where your money goes each day.</p>
+    </div>
 
-      <!-- Income vs Expenses Chart -->
-      <div class="chart-card">
+    <button
+      type="button"
+      class="today-btn"
+      (click)="goToToday()"
+      [disabled]="isTodaySelected"
+    >
+      Today
+    </button>
+  </div>
 
-        <div class="chart-heading">
+  <!-- Date Navigation -->
+  <div class="daily-date-navigation">
 
+    <button
+      type="button"
+      class="date-nav-btn"
+      (click)="previousDay()"
+      aria-label="Previous day"
+    >
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+
+    <div class="daily-date-picker">
+      <mat-icon>calendar_month</mat-icon>
+
+      <input
+        type="date"
+        [ngModel]="selectedDate"
+        (ngModelChange)="onDailyDateChange($event)"
+        aria-label="Select expense date"
+      />
+    </div>
+
+    <button
+      type="button"
+      class="date-nav-btn"
+      (click)="nextDay()"
+      [disabled]="isTodaySelected"
+      aria-label="Next day"
+    >
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+
+  </div>
+
+  <!-- Daily Total -->
+  <div class="daily-total-card">
+    <div>
+      <span class="daily-total-label">
+        {{ isTodaySelected ? "Today's Expenses" : "Selected Day's Expenses" }}
+      </span>
+
+      <h2>
+        {{ dailyTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+      </h2>
+
+      <p>
+        {{ dailyExpenses.length }}
+        {{ dailyExpenses.length === 1 ? 'transaction' : 'transactions' }}
+        recorded
+      </p>
+    </div>
+
+    <div class="daily-total-icon">
+      <mat-icon>payments</mat-icon>
+    </div>
+  </div>
+
+  <!-- Category Breakdown -->
+  @if (dailyCategoryBreakdown.length > 0) {
+
+    <div class="daily-category-section">
+      <h4>Where did your money go?</h4>
+
+      @for (item of dailyCategoryBreakdown; track item.category) {
+
+        <div class="daily-category-item">
+
+          <div class="daily-category-info">
+            <strong>{{ item.category }}</strong>
+
+            <span>
+              {{ item.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </span>
+          </div>
+
+          <div class="daily-progress-track">
+            <div
+              class="daily-progress-fill"
+              [style.width.%]="item.percentage"
+            ></div>
+          </div>
+
+          <small>{{ item.percentage | number:'1.0-0' }}% of daily spending</small>
+
+        </div>
+
+      }
+    </div>
+
+  }
+
+  <!-- Individual Expenses -->
+  <div class="daily-transactions-section">
+
+    <h4>Expense Details</h4>
+
+    @if (dailyExpenses.length === 0) {
+
+      <div class="daily-empty-state">
+        <mat-icon>receipt_long</mat-icon>
+        <strong>No expenses on this day</strong>
+        <p>Try selecting another date or add a new expense.</p>
+      </div>
+
+    } @else {
+
+      @for (transaction of dailyExpenses; track transaction.transactionId) {
+
+        <div class="daily-expense-item">
+
+          <div class="daily-expense-item-icon">
+            <mat-icon>
+              {{
+                transaction.category === 'Food' ? 'restaurant' :
+                transaction.category === 'Shopping' ? 'shopping_bag' :
+                transaction.category === 'Transport' ? 'directions_car' :
+                transaction.category === 'Bills' ? 'receipt' :
+                transaction.category === 'Entertainment' ? 'movie' :
+                transaction.category === 'Health' ? 'medical_services' :
+                transaction.category === 'Education' ? 'school' :
+                'category'
+              }}
+            </mat-icon>
+          </div>
+
+          <div class="daily-expense-item-info">
+            <strong>{{ transaction.title }}</strong>
+            <span>{{ transaction.category }}</span>
+          </div>
+
+          <strong class="daily-expense-amount">
+            − {{ transaction.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+          </strong>
+
+        </div>
+
+      }
+
+    }
+
+  </div>
+
+</div>
+
+      <!-- Recent Transactions -->
+      <div class="transactions-card">
+
+        <div class="transactions-header">
+          <div>
+            <h3>Recent Transactions</h3>
+            <p>Your latest income and expenses</p>
+          </div>
+
+          <button class="view-all-btn" type="button">
+            View All
+            <mat-icon>arrow_forward</mat-icon>
+          </button>
+        </div>
+
+        <div class="transactions-table-wrapper">
+
+          <table class="transactions-table">
+
+            <thead>
+              <tr>
+                <th>Transaction</th>
+                <th>Category</th>
+                <th>Date</th>
+                <th class="amount-heading">Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              @if (isLoading) {
+                <tr>
+                  <td colspan="5" class="empty-transactions">
+                    Loading transactions...
+                  </td>
+                </tr>
+              } @else if (recentTransactions.length === 0) {
+                <tr>
+                  <td colspan="5" class="empty-transactions">
+                    No transactions found. Add your first transaction!
+                  </td>
+                </tr>
+              } @else {
+                @for (transaction of recentTransactions; track transaction.transactionId) {
+                  <tr>
+
+                    <td>
+                      <div class="transaction-name">
+
+                        <span class="transaction-icon" [ngClass]="transaction.color">
+                          <mat-icon>{{ transaction.icon }}</mat-icon>
+                        </span>
+
+                        <strong>{{ transaction.title }}</strong>
+
+                      </div>
+                    </td>
+
+                    <td>
+                      <span class="category-label">
+                        {{ transaction.category }}
+                      </span>
+                    </td>
+
+                    <td class="transaction-date">
+                      {{ transaction.date | date:'dd MMM yyyy' }}
+                    </td>
+
+                    <td
+                      class="transaction-amount"
+                      [class.income-amount]="transaction.type === 'income'"
+                      [class.expense-amount]="transaction.type === 'expense'"
+                    >
+                      {{ transaction.type === 'income' ? '+' : '-' }}
+                      {{ transaction.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+                    </td>
+
+                    <td>
+                      <span class="status-badge completed">
+                        Completed
+                      </span>
+                    </td>
+
+                  </tr>
+                }
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+    <!-- Income Expense Chart -->
+      <div class="analytics-card">
+
+        <div class="analytics-header">
           <div>
             <h3>Income vs Expenses</h3>
-            <p>Monthly financial comparison</p>
+            <p>Track your monthly financial activity</p>
           </div>
 
-          <div class="chart-period">
-            <mat-icon>calendar_month</mat-icon>
-            <span>Last 6 months</span>
-          </div>
-
+          <span class="chart-period">Last 7 Months</span>
         </div>
 
         <div class="chart-container">
-          <canvas #incomeExpenseCanvas></canvas>
+          <canvas id="incomeExpenseChart"></canvas>
         </div>
 
       </div>
-
-
-      <!-- Future Dashboard Sections -->
-      <div class="dashboard-placeholder">
-
-        <mat-icon>receipt_long</mat-icon>
-
-        <h3>Recent Transactions</h3>
-
-        <p>Your latest income and expense transactions will appear here.</p>
-
-      </div>
-
     </section>
 
   </main>
+
+  <!-- Add Expense Drawer -->
+  @if (isExpenseDrawerOpen) {
+    <div class="drawer-overlay" (click)="closeExpenseDrawer()">
+
+      <div class="expense-drawer" (click)="$event.stopPropagation()">
+
+        <div class="drawer-header">
+          <div>
+            <h2>Add Transaction</h2>
+            <p>Record your income or expense</p>
+          </div>
+
+          <button
+            type="button"
+            class="drawer-close"
+            (click)="closeExpenseDrawer()"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <form #expenseForm="ngForm" (ngSubmit)="saveTransaction(expenseForm)">
+
+          <div class="transaction-type">
+            <button
+              type="button"
+              [class.selected]="transactionType === 'expense'"
+              (click)="transactionType = 'expense'"
+            >
+              <mat-icon>trending_down</mat-icon>
+              Expense
+            </button>
+
+            <button
+              type="button"
+              [class.selected]="transactionType === 'income'"
+              (click)="transactionType = 'income'"
+            >
+              <mat-icon>trending_up</mat-icon>
+              Income
+            </button>
+          </div>
+
+          <div class="form-group">
+            <label>Amount (₹)</label>
+            <input
+              type="number"
+              name="amount"
+              [(ngModel)]="transactionForm.amount"
+              placeholder="Enter amount"
+              min="1"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Description</label>
+            <input
+              type="text"
+              name="title"
+              [(ngModel)]="transactionForm.title"
+              placeholder="e.g. Grocery shopping"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Category</label>
+            <select
+              name="category"
+              [(ngModel)]="transactionForm.category"
+              required
+            >
+              <option value="" disabled>Select category</option>
+
+              @for (category of categories; track category) {
+                <option [value]="category">{{ category }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Date</label>
+            <input
+              type="date"
+              name="date"
+              [(ngModel)]="transactionForm.date"
+              required
+            />
+          </div>
+
+          @if (errorMessage) {
+            <p class="empty-transactions">{{ errorMessage }}</p>
+          }
+
+          <div class="drawer-actions">
+
+            <button
+              type="button"
+              class="cancel-btn"
+              (click)="closeExpenseDrawer()"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              class="save-btn"
+              [disabled]="expenseForm.invalid || isSaving"
+            >
+              {{ isSaving ? 'Saving...' : 'Save Transaction' }}
+            </button>
+
+          </div>
+
+        </form>
+
+      </div>
+    </div>
+  }
 
 </div>

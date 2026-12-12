@@ -110,4 +110,36 @@ describe('Dashboard', () => {
     expect(component.topDailyCategory).toEqual({ category: 'Food', amount: 60 });
     expect(component.dailyIncomeTotal - component.dailyTotal).toBe(400);
   });
+
+  it('calculates today expenses independently of the selected insights date', () => {
+    component.selectedDate = '2026-12-11';
+    component.allTransactions = [
+      {
+        transactionId: 'today-expense',
+        title: 'Lunch',
+        amount: 75,
+        type: 'expense',
+        category: 'Food',
+        date: component.todayDate
+      },
+      {
+        transactionId: 'today-income',
+        title: 'Pay',
+        amount: 500,
+        type: 'income',
+        category: 'Salary',
+        date: component.todayDate
+      },
+      {
+        transactionId: 'selected-day-expense',
+        title: 'Coffee',
+        amount: 20,
+        type: 'expense',
+        category: 'Food',
+        date: '2026-12-11'
+      }
+    ];
+
+    expect(component.todayExpenseTotal).toBe(75);
+  });
 });

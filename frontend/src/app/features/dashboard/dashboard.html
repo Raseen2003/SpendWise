@@ -146,33 +146,27 @@
 
       <section class="mobile-home-section" aria-label="Home overview">
         <div class="mobile-balance-card">
-          <span>Total expenses</span>
+          <span>This month’s expenses</span>
           <strong>{{ summaryCards[2].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
           <div class="mobile-balance-breakdown">
             <div>
-              <span>Income</span>
-              <strong>{{ summaryCards[1].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
-            </div>
-            <div>
-              <span>Balance</span>
-              <strong>{{ summaryCards[0].amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+              <span>Today’s total expense</span>
+              <strong>{{ todayExpenseTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
             </div>
           </div>
         </div>
-
         <div class="mobile-day-selector" aria-label="Select day for insights">
-          <button type="button" (click)="previousDay()" aria-label="Previous day">
-            <mat-icon>chevron_left</mat-icon>
-          </button>
           <strong>{{ isTodaySelected ? 'Today' : (selectedDate | date:'EEE, d MMM') }}</strong>
-          <button
-            type="button"
-            (click)="nextDay()"
-            [disabled]="isTodaySelected"
-            aria-label="Next day"
-          >
-            <mat-icon>chevron_right</mat-icon>
-          </button>
+          <label class="mobile-day-picker">
+            <mat-icon>calendar_month</mat-icon>
+            <input
+              type="date"
+              [ngModel]="selectedDate"
+              [max]="todayDate"
+              (ngModelChange)="onDailyDateChange($event)"
+              aria-label="Select insights date"
+            />
+          </label>
         </div>
 
         <div class="mobile-category-card">
@@ -713,12 +707,12 @@
 
   <button
     type="button"
-    class="mobile-tab"
-    disabled
-    aria-label="Budgets coming soon"
+    class="mobile-tab mobile-logout-tab"
+    (click)="logout()"
+    aria-label="Log out"
   >
-    <mat-icon>account_balance_wallet</mat-icon>
-    <span>Budgets</span>
+    <mat-icon>logout</mat-icon>
+    <span>Log out</span>
   </button>
 
   <a
@@ -793,6 +787,7 @@
         }
 
         <div class="profile-actions">
+          <button type="button" class="profile-logout" (click)="logout()">Log out</button>
           <button type="button" class="profile-cancel" (click)="closeProfileEditor()">Cancel</button>
           <button type="submit" [disabled]="profileFormRef.invalid || isProfileSaving || isProfileLoading">
             {{ isProfileSaving ? 'Saving...' : 'Save changes' }}

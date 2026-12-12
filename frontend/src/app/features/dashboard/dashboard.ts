@@ -257,6 +257,17 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       .reduce((total, transaction) => total + Number(transaction.amount), 0);
   }
 
+  get todayExpenseTotal(): number {
+    const today = this.todayDate;
+
+    return this.allTransactions
+      .filter(transaction =>
+        transaction.type === 'expense' &&
+        this.getTransactionDateString(transaction.date) === today
+      )
+      .reduce((total, transaction) => total + Number(transaction.amount), 0);
+  }
+
   get previousDayExpenseTotal(): number {
     const previousDate = new Date(`${this.selectedDate}T12:00:00`);
     previousDate.setDate(previousDate.getDate() - 1);
@@ -581,6 +592,10 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   // Check whether selected date is today
   get isTodaySelected(): boolean {
     return this.selectedDate === this.getLocalDateString(new Date());
+  }
+
+  get todayDate(): string {
+    return this.getLocalDateString(new Date());
   }
 
   // ==========================================

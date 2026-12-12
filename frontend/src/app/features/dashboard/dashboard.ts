@@ -62,7 +62,7 @@ interface Transaction {
 })
 export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
-  private readonly apiUrl = 'http://localhost:5000/api/transactions';
+  private readonly apiUrl = 'https://spendwise-backend-bi6c.onrender.com/api/transactions';
 
   constructor(
     private router: Router,

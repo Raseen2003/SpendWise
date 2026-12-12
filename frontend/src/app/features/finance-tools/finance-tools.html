@@ -1,0 +1,332 @@
+<main class="tools-page" [class.dark-theme]="isDarkMode">
+  <header class="tools-header">
+    <a routerLink="/dashboard" class="back-link" aria-label="Back to dashboard">
+      <mat-icon>arrow_back</mat-icon>
+    </a>
+    <div>
+      <span class="eyebrow">SPENDWISE</span>
+      <h1>Plan your finances</h1>
+      <p>Keep recurring payments and savings goals in one place.</p>
+    </div>
+    <a routerLink="/budgets" class="budget-link">
+      <mat-icon>account_balance_wallet</mat-icon>
+      Budgets
+    </a>
+    <button
+      type="button"
+      class="theme-toggle"
+      (click)="toggleTheme()"
+      [attr.aria-label]="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+    >
+      <mat-icon>{{ isDarkMode ? 'light_mode' : 'dark_mode' }}</mat-icon>
+    </button>
+  </header>
+
+  <div class="tools-content">
+    <nav class="tool-tabs" aria-label="Financial tools">
+      <button
+        type="button"
+        [class.active]="activeTab === 'recurring'"
+        (click)="activeTab = 'recurring'"
+      >
+        <mat-icon>event_repeat</mat-icon>
+        Recurring
+      </button>
+      <button
+        type="button"
+        [class.active]="activeTab === 'goals'"
+        (click)="activeTab = 'goals'"
+      >
+        <mat-icon>savings</mat-icon>
+        Savings goals
+      </button>
+    </nav>
+
+    @if (errorMessage) {
+      <p class="status-message error" role="alert">{{ errorMessage }}</p>
+    }
+    @if (successMessage) {
+      <p class="status-message success" role="status">{{ successMessage }}</p>
+    }
+
+    @if (activeTab === 'recurring') {
+      <section class="tool-intro">
+        <div>
+          <span class="eyebrow">SCHEDULED ACTIVITY</span>
+          <h2>Recurring transactions</h2>
+          <p>Set up rent, salary, subscriptions, SIPs, or EMIs once.</p>
+        </div>
+        <mat-icon>event_repeat</mat-icon>
+      </section>
+
+      <div class="tool-columns">
+        <section class="tool-card create-card">
+          <h3>Add recurring transaction</h3>
+          <p>Reminders are the default. Auto-log is optional for each item.</p>
+          <form #recurringFormRef="ngForm" (ngSubmit)="saveRecurring()">
+            <label for="recurring-title">Name</label>
+            <input
+              id="recurring-title"
+              name="title"
+              type="text"
+              [(ngModel)]="recurringForm.title"
+              maxlength="120"
+              placeholder="e.g. House rent"
+              required
+            />
+
+            <div class="form-grid">
+              <div>
+                <label for="recurring-amount">Amount (₹)</label>
+                <input
+                  id="recurring-amount"
+                  name="amount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  [(ngModel)]="recurringForm.amount"
+                  required
+                />
+              </div>
+              <div>
+                <label for="recurring-type">Type</label>
+                <select id="recurring-type" name="type" [(ngModel)]="recurringForm.type">
+                  <option value="expense">Expense</option>
+                  <option value="income">Income</option>
+                </select>
+              </div>
+            </div>
+
+            <label for="recurring-category">Category</label>
+            <select
+              id="recurring-category"
+              name="category"
+              [(ngModel)]="recurringForm.category"
+              required
+            >
+              <option value="" disabled>Select category</option>
+              <option>Food</option>
+              <option>Shopping</option>
+              <option>Transport</option>
+              <option>Bills</option>
+              <option>Entertainment</option>
+              <option>Health</option>
+              <option>Education</option>
+              <option>Salary</option>
+              <option>Freelance</option>
+              <option>Other</option>
+            </select>
+
+            <div class="form-grid">
+              <div>
+                <label for="recurring-frequency">Repeats</label>
+                <select
+                  id="recurring-frequency"
+                  name="frequency"
+                  [(ngModel)]="recurringForm.frequency"
+                >
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+              <div>
+                <label for="recurring-due-date">First due date</label>
+                <input
+                  id="recurring-due-date"
+                  name="nextDueDate"
+                  type="date"
+                  [min]="todayDate"
+                  [(ngModel)]="recurringForm.nextDueDate"
+                  required
+                />
+              </div>
+            </div>
+
+            <label class="checkbox-row">
+              <input
+                type="checkbox"
+                name="autoLog"
+                [(ngModel)]="recurringForm.autoLog"
+              />
+              <span>
+                <strong>Automatically log this transaction</strong>
+                <small>When off, the due date is a reminder only.</small>
+              </span>
+            </label>
+
+            <button type="submit" [disabled]="recurringFormRef.invalid || isSaving">
+              {{ isSaving ? 'Saving...' : 'Save recurring transaction' }}
+            </button>
+          </form>
+        </section>
+
+        <section class="tool-list" aria-label="Your recurring transactions">
+          <h3>Your schedule <span>{{ recurringItems.length }}</span></h3>
+          @if (isLoadingRecurring) {
+            <p class="empty-state">Loading your recurring items...</p>
+          } @else if (recurringItems.length === 0) {
+            <p class="empty-state">No recurring transactions yet. Add one to get started.</p>
+          } @else {
+            @for (item of recurringItems; track item._id) {
+              <article class="recurring-card" [class.paused]="!item.isActive">
+                <div class="item-icon" [class.income]="item.type === 'income'">
+                  <mat-icon>{{ item.type === 'income' ? 'south_west' : 'north_east' }}</mat-icon>
+                </div>
+                <div class="item-main">
+                  <div class="item-title-row">
+                    <strong>{{ item.title }}</strong>
+                    <strong [class.positive]="item.type === 'income'">
+                      {{ item.type === 'income' ? '+' : '−' }}{{ item.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+                    </strong>
+                  </div>
+                  <span>{{ item.category }} · {{ item.frequency }}</span>
+                  <div class="due-line" [class.due-soon]="isDueSoon(item) || (item.isActive && isDue(item))">
+                    {{ item.isActive ? dueLabel(item) : 'Paused' }}
+                    <span>{{ item.autoLog ? 'Auto-log on' : 'Reminder only' }}</span>
+                  </div>
+                  <div class="item-actions">
+                    @if (!item.autoLog && isDue(item)) {
+                      <button
+                        type="button"
+                        (click)="completeRecurring(item)"
+                        [disabled]="completingId === item._id"
+                      >{{ completingId === item._id ? 'Logging...' : 'Log & schedule next' }}</button>
+                    }
+                    <button
+                      type="button"
+                      (click)="updateRecurring(item, { autoLog: !item.autoLog })"
+                    >{{ item.autoLog ? 'Turn off auto-log' : 'Enable auto-log' }}</button>
+                    <button
+                      type="button"
+                      (click)="updateRecurring(item, { isActive: !item.isActive })"
+                    >{{ item.isActive ? 'Pause' : 'Resume' }}</button>
+                    <button type="button" class="delete-action" (click)="deleteRecurring(item)">Delete</button>
+                  </div>
+                </div>
+              </article>
+            }
+          }
+          <p class="list-note">
+            Auto-logged items are created by the backend scheduler. Reminders are shown here before their due date.
+          </p>
+        </section>
+      </div>
+    } @else {
+      <section class="tool-intro">
+        <div>
+          <span class="eyebrow">SAVE WITH PURPOSE</span>
+          <h2>Savings goals</h2>
+          <p>Create a target, add contributions, and track your progress.</p>
+        </div>
+        <mat-icon>savings</mat-icon>
+      </section>
+
+      <div class="tool-columns">
+        <section class="tool-card create-card">
+          <h3>Create a savings goal</h3>
+          <p>For your emergency fund, next trip, or another milestone.</p>
+          <form #goalFormRef="ngForm" (ngSubmit)="saveGoal()">
+            <label for="goal-name">Goal name</label>
+            <input
+              id="goal-name"
+              name="name"
+              type="text"
+              [(ngModel)]="goalForm.name"
+              maxlength="80"
+              placeholder="e.g. Emergency fund"
+              required
+            />
+
+            <label for="goal-target">Target amount (₹)</label>
+            <input
+              id="goal-target"
+              name="targetAmount"
+              type="number"
+              min="1"
+              step="0.01"
+              [(ngModel)]="goalForm.targetAmount"
+              required
+            />
+
+            <label for="goal-date">Target date (optional)</label>
+            <input
+              id="goal-date"
+              name="targetDate"
+              type="date"
+              [(ngModel)]="goalForm.targetDate"
+            />
+
+            <button type="submit" [disabled]="goalFormRef.invalid || isSaving">
+              {{ isSaving ? 'Saving...' : 'Create goal' }}
+            </button>
+          </form>
+        </section>
+
+        <section class="tool-list" aria-label="Your savings goals">
+          <h3>Your goals <span>{{ goals.length }}</span></h3>
+          @if (isLoadingGoals) {
+            <p class="empty-state">Loading your savings goals...</p>
+          } @else if (goals.length === 0) {
+            <p class="empty-state">No savings goals yet. Create your first goal.</p>
+          } @else {
+            @for (goal of goals; track goal._id) {
+              <article class="goal-card">
+                <div class="goal-heading">
+                  <div class="item-icon goal-icon"><mat-icon>savings</mat-icon></div>
+                  <div>
+                    <strong>{{ goal.name }}</strong>
+                    @if (goal.targetDate) {
+                      <span>Target {{ goal.targetDate | date:'d MMM y' }}</span>
+                    }
+                  </div>
+                  <button type="button" class="icon-action" (click)="deleteGoal(goal)" [attr.aria-label]="'Delete ' + goal.name">
+                    <mat-icon>delete_outline</mat-icon>
+                  </button>
+                </div>
+
+                <div class="goal-amounts">
+                  <strong>{{ goal.savedAmount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</strong>
+                  <span>of {{ goal.targetAmount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+                </div>
+                <div
+                  class="goal-progress-track"
+                  role="progressbar"
+                  [attr.aria-valuenow]="getGoalProgress(goal)"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  [attr.aria-label]="goal.name + ' completion'"
+                >
+                  <div class="goal-progress-fill" [style.width.%]="getGoalProgress(goal)"></div>
+                </div>
+                <div class="goal-progress-label">
+                  <span>{{ getGoalProgress(goal) | number:'1.0-0' }}% complete</span>
+                  @if (goal.savedAmount >= goal.targetAmount) {
+                    <strong>Goal reached!</strong>
+                  } @else {
+                    <span>{{ (goal.targetAmount - goal.savedAmount) | currency:'INR':'symbol':'1.0-0':'en-IN' }} to go</span>
+                  }
+                </div>
+
+                @if (goal.savedAmount < goal.targetAmount) {
+                  <form class="contribution-form" (ngSubmit)="contribute(goal)">
+                    <label [for]="'contribution-' + goal._id">Add savings (₹)</label>
+                    <input
+                      [id]="'contribution-' + goal._id"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      [name]="'contribution-' + goal._id"
+                      [(ngModel)]="contributionDrafts[goal._id]"
+                      required
+                    />
+                    <button type="submit">Add</button>
+                  </form>
+                }
+              </article>
+            }
+          }
+        </section>
+      </div>
+    }
+  </div>
+</main>

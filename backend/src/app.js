@@ -5,6 +5,7 @@ const { rateLimit } = require('express-rate-limit');
 
 const authRoutes = require('./routes/authRoutes');
 const transactionRoutes = require('./routes/transactionRoutes');
+const financeRoutes = require('./routes/financeRoutes');
 
 const app = express();
 
@@ -61,6 +62,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/transactions', transactionRoutes);
+app.use('/api', financeRoutes);
 
 app.use('/api', (req, res) => {
   res.status(404).json({

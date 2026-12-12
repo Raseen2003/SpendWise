@@ -73,6 +73,17 @@ interface NotificationItem {
   severity: 'info' | 'warning' | 'danger';
 }
 
+interface RecurringReminder {
+  _id: string;
+  title: string;
+  amount: number;
+  type: 'expense' | 'income';
+  frequency: 'weekly' | 'monthly';
+  nextDueDate: string;
+  autoLog: boolean;
+  isActive: boolean;
+}
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -91,6 +102,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   private readonly apiUrl = `${environment.apiBaseUrl}/transactions`;
   private readonly profileApiUrl = `${environment.apiBaseUrl}/auth/me`;
+  private readonly budgetApiUrl = `${environment.apiBaseUrl}/budgets`;
+  private readonly recurringApiUrl = `${environment.apiBaseUrl}/recurring`;
   private routeDataSub?: Subscription;
 
   constructor(
@@ -139,6 +152,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   // Notifications popover
   isNotificationsOpen = false;
+  recurringReminders: RecurringReminder[] = [];
+  recurringReminderError = '';
 
   // Chart
   private incomeExpenseChart?: Chart;
@@ -210,12 +225,15 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   budgets: Record<string, number> = {};
   budgetDrafts: Record<string, number | string> = {};
   budgetSavedMessage = '';
+  budgetErrorMessage = '';
+  isSavingBudgets = false;
 
   // Sidebar navigation
   navigationItems = [
     { label: 'Dashboard', icon: 'dashboard', route: '/dashboard' },
     { label: 'Transactions', icon: 'receipt_long', route: '/transactions' },
     { label: 'Budgets', icon: 'account_balance_wallet', route: '/budgets' },
+    { label: 'Recurring & Goals', icon: 'event_repeat', route: '/finance-tools' },
     { label: 'Reports', icon: 'bar_chart', route: '/reports' }
   ];
 
@@ -488,6 +506,33 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       });
     }
 
+    this.recurringReminders
+      .filter(item => item.isActive && !item.autoLog)
+      .forEach(item => {
+        const daysUntilDue = this.daysUntilDate(item.nextDueDate);
+        if (daysUntilDue <= 3) {
+          items.push({
+            id: `recurring-${item._id}`,
+            title: daysUntilDue < 0
+              ? `${item.title} is overdue`
+              : daysUntilDue === 0
+                ? `${item.title} is due today`
+                : `${item.title} is due soon`,
+            detail: `${item.type === 'expense' ? 'Expense' : 'Income'} · ₹${Number(item.amount).toLocaleString('en-IN')} · ${item.frequency}. Open Recurring & Goals to log or manage it.`,
+            severity: daysUntilDue < 0 ? 'danger' : 'warning'
+          });
+        }
+      });
+
+    if (this.recurringReminderError) {
+      items.push({
+        id: 'recurring-reminder-error',
+        title: 'Recurring reminders unavailable',
+        detail: this.recurringReminderError,
+        severity: 'warning'
+      });
+    }
+
     if (items.length === 0) {
       items.push({
         id: 'all-good',
@@ -559,6 +604,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     }
 
     this.loadBudgets();
+    this.loadRecurringReminders();
 
     const savedTheme = localStorage.getItem('spendwise-theme');
     this.isDarkMode = savedTheme === 'dark';
@@ -592,6 +638,29 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   @HostListener('window:resize')
   private updateMobileViewport(): void {
     this.isMobileViewport = window.innerWidth <= 768;
+  }
+
+  private daysUntilDate(date: string): number {
+    const today = this.getLocalDateString(new Date());
+    const dueDate = new Date(`${date}T00:00:00`);
+    const todayDate = new Date(`${today}T00:00:00`);
+    return Math.ceil((dueDate.getTime() - todayDate.getTime()) / 86400000);
+  }
+
+  loadRecurringReminders(): void {
+    this.http.get<{ recurring: RecurringReminder[] }>(
+      this.recurringApiUrl,
+      { headers: this.getAuthHeaders() }
+    ).subscribe({
+      next: response => {
+        this.recurringReminders = response.recurring;
+        this.recurringReminderError = '';
+      },
+      error: error => {
+        this.recurringReminderError =
+          error.error?.message || 'Unable to load recurring transaction dates.';
+      }
+    });
   }
 
   ngAfterViewInit(): void {
@@ -908,20 +977,47 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       : 'spendwise-budgets';
   }
 
-  private loadBudgets(): void {
-    const saved = localStorage.getItem(this.getBudgetStorageKey());
-    if (saved) {
-      try {
-        this.budgets = JSON.parse(saved) as Record<string, number>;
-      } catch {
-        this.budgets = {};
+  loadBudgets(): void {
+    this.budgetErrorMessage = '';
+    this.http.get<{ budget: { categories?: Record<string, number>; exists?: boolean } }>(
+      this.budgetApiUrl,
+      {
+        headers: this.getAuthHeaders(),
+        params: { month: this.currentMonthKey }
       }
-    } else {
-      this.budgets = {};
-    }
+    ).subscribe({
+      next: response => {
+        const remoteBudgets = response.budget?.categories || {};
+        const hasRemoteBudgets = Object.keys(remoteBudgets).length > 0;
+        const hasRemoteRecord = response.budget?.exists ?? hasRemoteBudgets;
+        if (hasRemoteRecord) {
+          this.setBudgets(remoteBudgets);
+          return;
+        }
 
-    this.expenseBudgetCategories.forEach(cat => {
-      this.budgetDrafts[cat] = this.budgets[cat] || '';
+        const legacyBudgets = this.readLegacyBudgets();
+        if (Object.keys(legacyBudgets).length > 0) {
+          this.http.put<{ budget: { categories?: Record<string, number>; exists?: boolean } }>(
+            this.budgetApiUrl,
+            { month: this.currentMonthKey, categories: legacyBudgets },
+            { headers: this.getAuthHeaders() }
+          ).subscribe({
+            next: saved => this.setBudgets(saved.budget?.categories || legacyBudgets),
+            error: error => {
+              this.budgetErrorMessage =
+                error.error?.message || 'Unable to sync your saved budgets.';
+              this.setBudgets(legacyBudgets);
+            }
+          });
+          return;
+        }
+
+        this.setBudgets({});
+      },
+      error: error => {
+        this.budgetErrorMessage =
+          error.error?.message || 'Unable to load budgets from your account.';
+      }
     });
   }
 
@@ -935,13 +1031,53 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       }
     });
 
-    this.budgets = updated;
-    localStorage.setItem(this.getBudgetStorageKey(), JSON.stringify(updated));
-    this.budgetSavedMessage = 'Monthly budgets saved.';
-    setTimeout(() => {
-      this.budgetSavedMessage = '';
-      this.cdr.detectChanges();
-    }, 2500);
+    this.isSavingBudgets = true;
+    this.budgetErrorMessage = '';
+    this.budgetSavedMessage = '';
+    this.http.put<{ budget: { categories?: Record<string, number>; exists?: boolean } }>(
+      this.budgetApiUrl,
+      { month: this.currentMonthKey, categories: updated },
+      { headers: this.getAuthHeaders() }
+    ).subscribe({
+      next: response => {
+        this.setBudgets(response.budget?.categories || updated);
+        localStorage.setItem(this.getBudgetStorageKey(), JSON.stringify(this.budgets));
+        this.isSavingBudgets = false;
+        this.budgetSavedMessage = 'Monthly budgets saved to your account.';
+      },
+      error: error => {
+        this.isSavingBudgets = false;
+        this.budgetErrorMessage =
+          error.error?.message || 'Unable to save budgets. Please try again.';
+      }
+    });
+  }
+
+  private setBudgets(budgets: Record<string, number>): void {
+    this.budgets = budgets;
+    this.expenseBudgetCategories.forEach(category => {
+      this.budgetDrafts[category] = budgets[category] || '';
+    });
+  }
+
+  private readLegacyBudgets(): Record<string, number> {
+    const saved = localStorage.getItem(this.getBudgetStorageKey());
+    if (!saved) return {};
+
+    try {
+      const parsed = JSON.parse(saved) as Record<string, unknown>;
+      return Object.fromEntries(
+        Object.entries(parsed).filter(([category, amount]) =>
+          this.expenseBudgetCategories.includes(category) &&
+          typeof amount === 'number' &&
+          Number.isFinite(amount) &&
+          amount > 0
+        )
+      ) as Record<string, number>;
+    } catch (error) {
+      console.error('Unable to parse locally saved budgets:', error);
+      return {};
+    }
   }
 
   clearTransactionFilters(): void {

@@ -102,6 +102,39 @@ body {
       height: 15px;
       color: var(--primary);
     }
+
+    .dashboard-layout .mobile-tools-shortcuts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+
+    .dashboard-layout .mobile-tools-shortcuts a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      padding: 11px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 10px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .dashboard-layout .mobile-tools-shortcuts mat-icon {
+      flex: 0 0 19px;
+      color: var(--primary);
+      font-size: 19px;
+    }
+
+    .dashboard-layout .budget-actions .save-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
   }
 }
 

@@ -33,7 +33,6 @@ export class Login {
 
   hidePassword = true;
   rememberMe = false;
-  showForgotPasswordInfo = false;
 
   isLoading = false;
   errorMessage = '';
@@ -43,11 +42,6 @@ export class Login {
     private authService: AuthService,
     private router: Router
   ) {}
-
-  toggleForgotPassword(event: Event): void {
-    event.preventDefault();
-    this.showForgotPasswordInfo = !this.showForgotPasswordInfo;
-  }
 
   onLogin(): void {
     this.errorMessage = '';

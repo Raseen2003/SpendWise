@@ -33,7 +33,7 @@ const protect = async (req, res, next) => {
       isActive: true
     }).select('-password');
 
-    if (!user) {
+    if (!user || (decoded.tokenVersion ?? 0) !== (user.authTokenVersion || 0)) {
       return res.status(401).json({
         success: false,
         message: 'User not found or account inactive'

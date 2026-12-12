@@ -193,6 +193,17 @@
           </label>
         </div>
 
+        <div class="mobile-tools-shortcuts" aria-label="Money planning tools">
+          <a routerLink="/budgets">
+            <mat-icon>account_balance_wallet</mat-icon>
+            <span>Budgets</span>
+          </a>
+          <a routerLink="/finance-tools">
+            <mat-icon>event_repeat</mat-icon>
+            <span>Recurring &amp; goals</span>
+          </a>
+        </div>
+
         <div class="mobile-category-card">
           <div class="mobile-card-heading">
             <h2>Where your money went</h2>
@@ -459,6 +470,9 @@
           @if (budgetSavedMessage) {
             <p class="profile-status success" role="status">{{ budgetSavedMessage }}</p>
           }
+          @if (budgetErrorMessage) {
+            <p class="profile-status error" role="alert">{{ budgetErrorMessage }}</p>
+          }
 
           <div class="budgets-grid">
             @for (item of budgetProgressList; track item.category) {
@@ -507,7 +521,9 @@
           </div>
 
           <div class="budget-actions">
-            <button type="button" class="save-btn" (click)="saveBudgets()">Save Monthly Budgets</button>
+            <button type="button" class="save-btn" (click)="saveBudgets()" [disabled]="isSavingBudgets">
+              {{ isSavingBudgets ? 'Saving...' : 'Save Monthly Budgets' }}
+            </button>
           </div>
         </section>
       } @else {

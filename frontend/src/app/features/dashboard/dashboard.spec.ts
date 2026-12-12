@@ -1,28 +1,50 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { Dashboard } from './dashboard';
 
 describe('Dashboard', () => {
   let component: Dashboard;
   let fixture: ComponentFixture<Dashboard>;
+  let http: HttpTestingController;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Dashboard],
-      providers: [provideHttpClient(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([])
+      ],
     }).compileComponents();
 
     localStorage.setItem('token', 'test-token');
+    localStorage.setItem('user', JSON.stringify({
+      userId: 'user-1',
+      fullName: 'Test User'
+    }));
     fixture = TestBed.createComponent(Dashboard);
     component = fixture.componentInstance;
     vi.spyOn(component, 'loadDashboardData').mockImplementation(() => {});
+    http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+
+    http.expectOne(request =>
+      request.url === `${environment.apiBaseUrl}/budgets` &&
+      request.params.get('month') === component.currentMonthKey
+    ).flush({ budget: { categories: {} } });
+    http.expectOne(`${environment.apiBaseUrl}/recurring`)
+      .flush({ recurring: [] });
     await fixture.whenStable();
   });
 
   afterEach(() => {
+    http.verify();
     localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('spendwise-budgets-user-1');
   });
 
   it('should create', () => {
@@ -45,6 +67,33 @@ describe('Dashboard', () => {
 
     component.clearAmount();
     expect(component.transactionForm.amount).toBeNull();
+  });
+
+  it('migrates existing local category budgets to the account API', () => {
+    localStorage.setItem('user', JSON.stringify({
+      userId: 'user-1',
+      fullName: 'Test User'
+    }));
+    localStorage.setItem('spendwise-budgets-user-1', JSON.stringify({
+      Food: 12000,
+      Bills: 5000
+    }));
+
+    component.loadBudgets();
+    http.expectOne(request =>
+      request.url === `${environment.apiBaseUrl}/budgets` &&
+      request.params.get('month') === component.currentMonthKey
+    ).flush({ budget: { categories: {} } });
+
+    const migration = http.expectOne(`${environment.apiBaseUrl}/budgets`);
+    expect(migration.request.method).toBe('PUT');
+    expect(migration.request.body.categories).toEqual({ Food: 12000, Bills: 5000 });
+    migration.flush({
+      budget: { categories: { Food: 12000, Bills: 5000 } }
+    });
+
+    expect(component.budgets).toEqual({ Food: 12000, Bills: 5000 });
+    expect(component.budgetDrafts['Food']).toBe(12000);
   });
 
   it('filters mobile activity by the selected day and transaction type', () => {

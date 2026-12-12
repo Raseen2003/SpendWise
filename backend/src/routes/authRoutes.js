@@ -5,6 +5,8 @@ const { body } = require('express-validator');
 const {
   registerUser,
   loginUser,
+  requestPasswordReset,
+  resetPassword,
   updateProfile,
   changePassword,
   deactivateAccount
@@ -95,6 +97,40 @@ router.post(
   ],
   handleValidationErrors,
   loginUser
+);
+
+router.post(
+  '/forgot-password',
+  authAttemptLimiter,
+  [
+    body('email')
+      .isString()
+      .withMessage('Email is required')
+      .trim()
+      .isLength({ max: 254 })
+      .isEmail()
+      .withMessage('Enter a valid email address')
+  ],
+  handleValidationErrors,
+  requestPasswordReset
+);
+
+router.post(
+  '/reset-password',
+  authAttemptLimiter,
+  [
+    body('token')
+      .isString()
+      .isLength({ min: 64, max: 64 })
+      .isHexadecimal()
+      .withMessage('Reset token is invalid'),
+    body('password')
+      .isString()
+      .isLength({ min: 6, max: 72 })
+      .withMessage('Password must be between 6 and 72 characters')
+  ],
+  handleValidationErrors,
+  resetPassword
 );
 
 // GET LOGGED-IN USER

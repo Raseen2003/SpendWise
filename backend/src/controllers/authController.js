@@ -1,6 +1,10 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('node:crypto');
 const User = require('../models/User');
+const { sendPasswordResetEmail } = require('../services/emailService');
+
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 const normalizeEmail = (email) => String(email).trim().toLowerCase();
 
@@ -105,7 +109,7 @@ const loginUser = async (req, res) => {
     }
 
     const token = jwt.sign(
-      { userId: user.userId },
+      { userId: user.userId, tokenVersion: user.authTokenVersion || 0 },
       process.env.JWT_SECRET,
       { expiresIn: rememberMe ? '7d' : '1d' }
     );
@@ -123,6 +127,83 @@ const loginUser = async (req, res) => {
       message: 'Internal server error'
     });
   }
+};
+
+const requestPasswordReset = async (req, res) => {
+  if (!process.env.RESEND_API_KEY || !process.env.PASSWORD_RESET_FROM) {
+    return res.status(503).json({
+      success: false,
+      message: 'Password reset email is temporarily unavailable. Please try again later.'
+    });
+  }
+
+  const user = await User.findOne({
+    email: normalizeEmail(req.body.email),
+    isActive: true
+  });
+
+  if (user) {
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    user.passwordResetTokenHash = crypto
+      .createHash('sha256')
+      .update(resetToken)
+      .digest('hex');
+    user.passwordResetExpiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+    await user.save();
+
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:4200')
+      .replace(/\/+$/, '');
+    const resetUrl = `${frontendUrl}/forgot-password?token=${encodeURIComponent(resetToken)}`;
+
+    try {
+      await sendPasswordResetEmail(user.email, resetUrl);
+    } catch (error) {
+      user.passwordResetTokenHash = undefined;
+      user.passwordResetExpiresAt = undefined;
+      await user.save();
+      console.error('Password reset email delivery failed:', error.code || error.message);
+    }
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: 'If an active account uses that email, password reset instructions will be provided.'
+  });
+};
+
+const resetPassword = async (req, res) => {
+  const { token, password } = req.body;
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const passwordHash = await bcrypt.hash(password, 12);
+
+  const user = await User.findOneAndUpdate(
+    {
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+      isActive: true
+    },
+    {
+      $set: { password: passwordHash },
+      $inc: { authTokenVersion: 1 },
+      $unset: {
+        passwordResetTokenHash: 1,
+        passwordResetExpiresAt: 1
+      }
+    },
+    { new: true, runValidators: true }
+  );
+
+  if (!user) {
+    return res.status(400).json({
+      success: false,
+      message: 'This password reset link is invalid or has expired. Request a new one.'
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: 'Password updated. You can now sign in with your new password.'
+  });
 };
 
 // UPDATE PROFILE
@@ -192,6 +273,7 @@ const changePassword = async (req, res) => {
     }
 
     user.password = await bcrypt.hash(newPassword, 12);
+    user.authTokenVersion += 1;
     await user.save();
 
     return res.status(200).json({
@@ -252,6 +334,8 @@ const deactivateAccount = async (req, res) => {
 module.exports = {
   registerUser,
   loginUser,
+  requestPasswordReset,
+  resetPassword,
   updateProfile,
   changePassword,
   deactivateAccount

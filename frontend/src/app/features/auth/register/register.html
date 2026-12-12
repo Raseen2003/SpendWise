@@ -252,11 +252,13 @@
   "
 >
   @if (isLoading) {
-    Creating Account...
+    <span>Creating Account...</span>
   } @else {
-  <span>Create Account</span>
-  <mat-icon iconPositionEnd>arrow_forward</mat-icon>
-}
+    <span>Create Account</span>
+  }
+  @if (!isLoading) {
+    <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+  }
 </button>
       </form>
 

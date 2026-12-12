@@ -163,11 +163,13 @@
   [disabled]="loginForm.invalid || isLoading"
 >
   @if (isLoading) {
-    Signing In...
+    <span>Signing In...</span>
   } @else {
-  <span>Sign In</span>
-  <mat-icon iconPositionEnd>arrow_forward</mat-icon>
-}
+    <span>Sign In</span>
+  }
+  @if (!isLoading) {
+    <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+  }
 </button>
 
       </form>

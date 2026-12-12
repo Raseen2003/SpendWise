@@ -1,5 +1,5 @@
 
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -57,7 +57,10 @@ export class Reports implements OnInit {
     Other: 'category'
   };
 
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit(): void {
     this.isDarkMode =
@@ -116,6 +119,7 @@ export class Reports implements OnInit {
         }));
 
         this.isLoading = false;
+        this.cdr.detectChanges();
       },
       error: error => {
         this.isLoading = false;
@@ -123,6 +127,8 @@ export class Reports implements OnInit {
         this.errorMessage =
           error.error?.message ||
           'Unable to load your reports. Please try again.';
+
+        this.cdr.detectChanges();
 
         if (error.status === 401) {
           localStorage.removeItem('token');

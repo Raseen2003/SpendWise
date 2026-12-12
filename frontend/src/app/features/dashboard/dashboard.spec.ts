@@ -29,6 +29,24 @@ describe('Dashboard', () => {
     expect(component).toBeTruthy();
   });
 
+  it('enters currency amounts with the mobile keypad and limits precision to two decimals', () => {
+    component.enterAmountCharacter('1');
+    component.enterAmountCharacter('2');
+    component.enterAmountCharacter('.');
+    component.enterAmountCharacter('3');
+    component.enterAmountCharacter('4');
+    component.enterAmountCharacter('5');
+    component.enterAmountCharacter('.');
+
+    expect(component.transactionForm.amount).toBe('12.34');
+
+    component.deleteAmountCharacter();
+    expect(component.transactionForm.amount).toBe('12.3');
+
+    component.clearAmount();
+    expect(component.transactionForm.amount).toBeNull();
+  });
+
   it('filters mobile activity by the selected day and transaction type', () => {
     component.selectedDate = '2026-12-12';
     component.allTransactions = [

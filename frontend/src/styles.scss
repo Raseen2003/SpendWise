@@ -37,3 +37,23 @@ body {
   height: 100%;
 }
 /* You can add global styles to this file, and also import other style files */
+
+.dashboard-layout .amount-keypad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.dashboard-layout .amount-keypad button {
+  height: 43px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  touch-action: manipulation;
+}
+
+.dashboard-layout .amount-keypad .keypad-action {
+  color: var(--primary);
+}

@@ -4,6 +4,7 @@ import {
   OnInit,
   AfterViewInit,
   OnDestroy,
+  HostListener,
   ChangeDetectorRef
 } from '@angular/core';
 
@@ -103,6 +104,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   // Expense drawer
   isExpenseDrawerOpen = false;
+  isMobileViewport = false;
 
   transactionType: 'expense' | 'income' = 'expense';
 
@@ -133,7 +135,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   ];
 
   transactionForm = {
-    amount: null as number | null,
+    amount: null as number | string | null,
     title: '',
     category: '',
     date: this.getLocalDateString(new Date())
@@ -334,6 +336,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   // ==========================================
 
   ngOnInit(): void {
+    this.updateMobileViewport();
     const token = localStorage.getItem('token');
 
     if (!token) {
@@ -364,6 +367,11 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     } else if (queryParams.has('action') && queryParams.get('action') === 'add') {
       this.openExpenseDrawer();
     }
+  }
+
+  @HostListener('window:resize')
+  private updateMobileViewport(): void {
+    this.isMobileViewport = window.innerWidth <= 768;
   }
 
   ngAfterViewInit(): void {
@@ -858,6 +866,43 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.isExpenseDrawerOpen = false;
   }
 
+  enterAmountCharacter(character: string): void {
+    const currentAmount = String(this.transactionForm.amount ?? '');
+
+    if (character === '.') {
+      if (currentAmount.includes('.')) {
+        return;
+      }
+
+      this.transactionForm.amount = currentAmount ? `${currentAmount}.` : '0.';
+      return;
+    }
+
+    if (!/^\d$/.test(character)) {
+      return;
+    }
+
+    const decimalIndex = currentAmount.indexOf('.');
+    if (decimalIndex !== -1 && currentAmount.length - decimalIndex > 2) {
+      return;
+    }
+
+    const nextAmount = currentAmount === '0'
+      ? character
+      : `${currentAmount}${character}`;
+
+    this.transactionForm.amount = nextAmount;
+  }
+
+  deleteAmountCharacter(): void {
+    const currentAmount = String(this.transactionForm.amount ?? '');
+    this.transactionForm.amount = currentAmount.slice(0, -1) || null;
+  }
+
+  clearAmount(): void {
+    this.transactionForm.amount = null;
+  }
+
   resetTransactionForm(): void {
     this.transactionType = 'expense';
 
@@ -871,11 +916,12 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   // Save transaction to MongoDB
   saveTransaction(form: NgForm): void {
+    const amount = Number(this.transactionForm.amount);
 
     if (
       form.invalid ||
-      !this.transactionForm.amount ||
-      this.transactionForm.amount <= 0
+      !Number.isFinite(amount) ||
+      amount <= 0
     ) {
       return;
     }
@@ -883,7 +929,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     const payload = {
       title: this.transactionForm.title.trim() ||
         `${this.transactionForm.category} ${this.transactionType}`,
-      amount: Number(this.transactionForm.amount),
+      amount,
       type: this.transactionType,
       category: this.transactionForm.category,
       date: this.transactionForm.date

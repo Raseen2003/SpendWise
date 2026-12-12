@@ -1,22 +1,41 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { Reports } from './reports';
 
 describe('Reports', () => {
   let component: Reports;
   let fixture: ComponentFixture<Reports>;
+  let httpTestingController: HttpTestingController;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Reports],
-      providers: [provideHttpClient(), provideRouter([])]
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([])
+      ]
     }).compileComponents();
 
+    localStorage.setItem('token', 'test-token');
     fixture = TestBed.createComponent(Reports);
     component = fixture.componentInstance;
-    vi.spyOn(component, 'loadTransactions').mockImplementation(() => {});
+    httpTestingController = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+
+    httpTestingController.expectOne(
+      'https://spendwise-backend-bi6c.onrender.com/api/transactions'
+    ).flush({ transactions: [] });
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    httpTestingController.verify();
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('spendwise-theme');
   });
 
   it('calculates daily totals and comparison for the selected date', () => {
@@ -68,6 +87,53 @@ describe('Reports', () => {
     ];
 
     expect(component.averageDailySpending).toBe(10);
+  });
+
+  it('updates the visible report as soon as transactions load', async () => {
+    component.selectedDate = '2025-05-04';
+    component.selectedMonth = '2025-05';
+
+    component.loadTransactions();
+    const request = httpTestingController.expectOne(
+      'https://spendwise-backend-bi6c.onrender.com/api/transactions'
+    );
+
+    request.flush({
+      transactions: [
+        {
+          transactionId: 'daily',
+          title: 'Lunch',
+          amount: 75,
+          type: 'expense',
+          category: 'Food',
+          date: '2025-05-04T00:00:00.000Z'
+        },
+        {
+          transactionId: 'other-day',
+          title: 'Taxi',
+          amount: 25,
+          type: 'expense',
+          category: 'Transport',
+          date: '2025-05-05T00:00:00.000Z'
+        }
+      ]
+    });
+
+    expect(component.dailyExpenseTotal).toBe(75);
+    expect(component.monthlyExpenseTotal).toBe(100);
+    expect(fixture.nativeElement.textContent).toContain('Lunch');
+    expect(fixture.nativeElement.textContent).not.toContain('Taxi');
+
+    fixture.nativeElement.querySelectorAll('.report-tabs button')[1].click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('Transport');
+
+    fixture.nativeElement.querySelectorAll('.report-tabs button')[0].click();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('.theme-button').click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('Lunch');
+    expect(fixture.nativeElement.textContent).not.toContain('Transport');
   });
 
   it('ignores empty and future report date selections', () => {

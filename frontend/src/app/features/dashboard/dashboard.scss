@@ -2580,3 +2580,259 @@
     font-size: 25px;
   }
 }
+
+/* =========================================
+   SPENDWISE PREMIUM FINISH
+   ========================================= */
+
+.dashboard-layout {
+  --primary: #0f7a63;
+  --background: #f4f7f6;
+  --surface: #ffffff;
+  --text: #17212f;
+  --muted: #748092;
+  --border: #e5eaed;
+  font-family: Inter, Arial, sans-serif;
+}
+
+.dashboard-layout.dark-theme {
+  --primary: #35b99a;
+  --background: #101b24;
+  --surface: #1b2934;
+  --text: #f1f5f9;
+  --muted: #9aabba;
+  --border: #33434e;
+}
+
+.dashboard-layout .summary-card,
+.dashboard-layout .daily-expense-card,
+.dashboard-layout .transactions-card,
+.dashboard-layout .analytics-card {
+  border-radius: 17px;
+  box-shadow: 0 4px 18px rgba(15, 40, 50, 0.035);
+}
+
+.dashboard-layout .summary-card:hover {
+  transform: translateY(-2px);
+}
+
+.dashboard-layout .view-all-btn {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.dashboard-layout .nav-item.active {
+  background: #e1f4ed;
+  color: #0f7a63;
+}
+
+.dashboard-layout.dark-theme .nav-item.active {
+  background: #174b40;
+  color: #5eead4;
+}
+
+@media (max-width: 768px) {
+  .dashboard-layout {
+    background: var(--background);
+  }
+
+  .dashboard-layout .dashboard-content {
+    padding-top: 23px;
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+
+  .dashboard-layout .mobile-greeting {
+    margin-bottom: 22px;
+  }
+
+  .dashboard-layout .mobile-greeting h1 {
+    font-size: 23px;
+    font-weight: 750;
+    letter-spacing: -0.7px;
+  }
+
+  .dashboard-layout .mobile-greeting p {
+    font-size: 12px;
+  }
+
+  .dashboard-layout .mobile-greeting .avatar {
+    width: 43px;
+    height: 43px;
+    border: 1px solid rgba(15, 122, 99, 0.12);
+    font-size: 15px;
+  }
+
+  .dashboard-layout .mobile-balance-card {
+    padding: 21px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #117f70 0%, #0b5148 100%);
+    box-shadow: 0 10px 25px rgba(15, 91, 83, 0.15);
+  }
+
+  .dashboard-layout .mobile-balance-card > span {
+    font-size: 12px;
+    letter-spacing: 0.2px;
+  }
+
+  .dashboard-layout .mobile-balance-card > strong {
+    margin-top: 7px;
+    font-size: clamp(27px, 7vw, 34px);
+    letter-spacing: -1px;
+  }
+
+  .dashboard-layout .mobile-balance-breakdown {
+    gap: 10px;
+    margin-top: 19px;
+  }
+
+  .dashboard-layout .mobile-balance-breakdown > div {
+    padding: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.13);
+  }
+
+  .dashboard-layout .mobile-category-card,
+  .dashboard-layout .mobile-recent-card,
+  .dashboard-layout .mobile-activity-card {
+    padding: 17px;
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    background: var(--surface);
+    box-shadow: 0 3px 13px rgba(15, 40, 50, 0.025);
+  }
+
+  .dashboard-layout .mobile-card-heading {
+    margin-bottom: 16px;
+  }
+
+  .dashboard-layout .mobile-card-heading h2 {
+    font-size: 14px;
+    font-weight: 750;
+    color: var(--text);
+  }
+
+  .dashboard-layout .mobile-category-item {
+    margin-bottom: 14px;
+  }
+
+  .dashboard-layout .mobile-category-heading strong {
+    color: var(--text);
+  }
+
+  .dashboard-layout .mobile-progress-track {
+    height: 7px;
+    background: var(--background);
+  }
+
+  .dashboard-layout .mobile-progress-fill {
+    background: linear-gradient(90deg, #0f7a63, #39b99a);
+  }
+
+  .dashboard-layout .mobile-transaction-item + .mobile-transaction-item {
+    border-color: var(--border);
+  }
+
+  .dashboard-layout .mobile-transaction-info strong {
+    color: var(--text);
+  }
+
+  .dashboard-layout .mobile-transaction-amount {
+    font-size: 12px;
+    font-weight: 750;
+  }
+
+  .dashboard-layout .mobile-bottom-nav {
+    min-height: 68px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 -5px 22px rgba(15, 40, 50, 0.06);
+  }
+
+  .dashboard-layout .mobile-tab {
+    color: var(--muted);
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .dashboard-layout .mobile-tab.active {
+    color: var(--primary);
+    font-weight: 750;
+  }
+
+  .dashboard-layout .mobile-add-button {
+    width: 47px;
+    height: 47px;
+    margin-top: -22px;
+    background: #0f7a63;
+    box-shadow: 0 6px 16px rgba(15, 122, 99, 0.3);
+  }
+
+  .dashboard-layout.dark-theme .mobile-add-button {
+    background: #0f9478;
+  }
+
+  .dashboard-layout.dark-theme .mobile-category-card,
+  .dashboard-layout.dark-theme .mobile-recent-card,
+  .dashboard-layout.dark-theme .mobile-activity-card {
+    border-color: var(--border);
+    background: var(--surface);
+  }
+
+  .dashboard-layout.dark-theme .mobile-transaction-item + .mobile-transaction-item {
+    border-color: var(--border);
+  }
+
+  .dashboard-layout.dark-theme .mobile-progress-track {
+    background: #33434e;
+  }
+
+  .dashboard-layout.dark-theme .mobile-activity-filters button {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .dashboard-layout.dark-theme .mobile-activity-filters button.selected {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+  }
+
+  .dashboard-layout .expense-drawer {
+    background: var(--background);
+  }
+
+  .dashboard-layout .drawer-actions {
+    background: var(--background);
+  }
+}
+
+@media (max-width: 380px) {
+  .dashboard-layout .mobile-balance-card {
+    padding: 17px;
+  }
+
+  .dashboard-layout .mobile-category-card,
+  .dashboard-layout .mobile-recent-card {
+    padding: 14px;
+  }
+}
+.mobile-greeting-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mobile-theme-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}

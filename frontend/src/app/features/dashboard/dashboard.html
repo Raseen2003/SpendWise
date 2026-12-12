@@ -109,15 +109,29 @@
     <!-- Dashboard Content -->
     <section class="dashboard-content">
 
-      <div class="mobile-greeting">
-        <div>
-          <p>Welcome back</p>
-          <h1>Hi, {{ greetingName }}!</h1>
-        </div>
-        <div class="avatar" aria-label="Account profile">
-          {{ userName.charAt(0).toUpperCase() }}
-        </div>
-      </div>
+     
+<div class="mobile-greeting">
+  <div>
+    <p>Welcome back</p>
+    <h1>Hi, {{ greetingName }}!</h1>
+  </div>
+
+  <div class="mobile-greeting-actions">
+    <button
+      type="button"
+      class="mobile-theme-button"
+      (click)="toggleTheme()"
+      [attr.aria-label]="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+    >
+      <mat-icon>{{ isDarkMode ? 'light_mode' : 'dark_mode' }}</mat-icon>
+    </button>
+
+    <div class="avatar" aria-label="Account profile">
+      {{ userName.charAt(0).toUpperCase() }}
+    </div>
+  </div>
+</div>
+
 
       <section class="mobile-home-section" aria-label="Home overview">
         <div class="mobile-balance-card">
@@ -567,44 +581,59 @@
 
   </main>
 
-  <nav class="mobile-bottom-nav" aria-label="Main navigation">
-    <button
-      type="button"
-      class="mobile-tab"
-      [class.active]="mobileView === 'home'"
-      [attr.aria-current]="mobileView === 'home' ? 'page' : null"
-      (click)="mobileView = 'home'"
-    >
-      <mat-icon>home</mat-icon>
-      <span>Home</span>
-    </button>
-    <button
-      type="button"
-      class="mobile-tab"
-      [class.active]="mobileView === 'activity'"
-      [attr.aria-current]="mobileView === 'activity' ? 'page' : null"
-      (click)="mobileView = 'activity'"
-    >
-      <mat-icon>list_alt</mat-icon>
-      <span>Activity</span>
-    </button>
-    <button
-      type="button"
-      class="mobile-add-button"
-      aria-label="Add transaction"
-      (click)="openExpenseDrawer()"
-    >
-      <mat-icon>add</mat-icon>
-    </button>
-    <button type="button" class="mobile-tab" disabled aria-label="Budgets (coming soon)">
-      <mat-icon>account_balance_wallet</mat-icon>
-      <span>Budgets</span>
-    </button>
-    <button type="button" class="mobile-tab" disabled aria-label="Reports (coming soon)">
-      <mat-icon>bar_chart</mat-icon>
-      <span>Reports</span>
-    </button>
-  </nav>
+
+<nav class="mobile-bottom-nav" aria-label="Main navigation">
+
+  <button
+    type="button"
+    class="mobile-tab"
+    [class.active]="mobileView === 'home'"
+    (click)="mobileView = 'home'"
+  >
+    <mat-icon>home</mat-icon>
+    <span>Home</span>
+  </button>
+
+  <button
+    type="button"
+    class="mobile-tab"
+    [class.active]="mobileView === 'activity'"
+    (click)="mobileView = 'activity'"
+  >
+    <mat-icon>list_alt</mat-icon>
+    <span>Activity</span>
+  </button>
+
+  <button
+    type="button"
+    class="mobile-add-button"
+    aria-label="Add transaction"
+    (click)="openExpenseDrawer()"
+  >
+    <mat-icon>add</mat-icon>
+  </button>
+
+  <button
+    type="button"
+    class="mobile-tab"
+    disabled
+    aria-label="Budgets coming soon"
+  >
+    <mat-icon>account_balance_wallet</mat-icon>
+    <span>Budgets</span>
+  </button>
+
+  <a
+    routerLink="/reports"
+    class="mobile-tab"
+    routerLinkActive="active"
+  >
+    <mat-icon>bar_chart</mat-icon>
+    <span>Reports</span>
+  </a>
+
+</nav>
+
 
   <!-- Add Expense Drawer -->
   @if (isExpenseDrawerOpen) {

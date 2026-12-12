@@ -1,0 +1,479 @@
+
+<div class="reports-page" [class.dark-theme]="isDarkMode">
+
+  <header class="reports-header">
+    <a routerLink="/dashboard" class="back-link">
+      <mat-icon>arrow_back</mat-icon>
+    </a>
+
+    <div class="header-title">
+      <span>SPENDWISE</span>
+      <h1>Financial Reports</h1>
+      <p>Understand your spending and progress.</p>
+    </div>
+
+    <button class="theme-button" (click)="toggleTheme()" type="button"
+      [attr.aria-label]="isDarkMode ? 'Light theme' : 'Dark theme'">
+      <mat-icon>{{ isDarkMode ? 'light_mode' : 'dark_mode' }}</mat-icon>
+    </button>
+  </header>
+
+  <main class="reports-content">
+
+    <div class="report-tabs">
+      <button type="button"
+        [class.active]="reportType === 'daily'"
+        (click)="reportType = 'daily'">
+        <mat-icon>today</mat-icon>
+        Daily Report
+      </button>
+
+      <button type="button"
+        [class.active]="reportType === 'monthly'"
+        (click)="reportType = 'monthly'">
+        <mat-icon>calendar_month</mat-icon>
+        Monthly Report
+      </button>
+    </div>
+
+    @if (isLoading) {
+      <div class="report-empty">
+        <mat-icon>hourglass_empty</mat-icon>
+        <p>Preparing your financial reports...</p>
+      </div>
+    } @else if (errorMessage) {
+      <div class="report-empty error">
+        <mat-icon>error_outline</mat-icon>
+        <p>{{ errorMessage }}</p>
+        <button type="button" (click)="loadTransactions()">Try again</button>
+      </div>
+    } @else {
+
+      @if (reportType === 'daily') {
+
+        <section class="period-heading">
+          <div>
+            <span class="eyebrow">DAILY OVERVIEW</span>
+            <h2>Your daily report</h2>
+            <p>Review your financial activity for a selected day.</p>
+          </div>
+        </section>
+
+        <div class="period-selector">
+          <button type="button" (click)="changeDay(-1)" aria-label="Previous day">
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+
+          <label>
+            <mat-icon>calendar_today</mat-icon>
+            <input type="date"
+              [value]="selectedDate"
+             [max]="todayDate"
+              (change)="selectedDate = $any($event.target).value"
+            />
+          </label>
+
+          <button type="button"
+            (click)="changeDay(1)"
+            [disabled]="isToday"
+            aria-label="Next day">
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+
+        <div class="date-caption">
+          {{ selectedDate | date:'EEEE, d MMMM yyyy' }}
+          @if (isToday) {
+            <span>Today</span>
+          }
+        </div>
+
+        <section class="report-hero">
+          <span>Total spent</span>
+          <h2>{{ dailyExpenseTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}</h2>
+          <div class="hero-footer">
+            <span>{{ dailyExpenses.length }} expense transactions</span>
+            <mat-icon>trending_down</mat-icon>
+          </div>
+        </section>
+
+        <section class="metric-grid">
+          <article class="metric-card">
+            <span class="metric-icon income-icon">
+              <mat-icon>trending_up</mat-icon>
+            </span>
+            <p>Income</p>
+            <strong class="positive">
+              {{ dailyIncomeTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </strong>
+          </article>
+
+          <article class="metric-card">
+            <span class="metric-icon expense-icon">
+              <mat-icon>trending_down</mat-icon>
+            </span>
+            <p>Expenses</p>
+            <strong class="negative">
+              {{ dailyExpenseTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </strong>
+          </article>
+
+          <article class="metric-card">
+            <span class="metric-icon savings-icon">
+              <mat-icon>account_balance</mat-icon>
+            </span>
+            <p>Net cash flow</p>
+            <strong [class.positive]="dailyNet >= 0"
+              [class.negative]="dailyNet < 0">
+              {{ dailyNet | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </strong>
+          </article>
+
+          <article class="metric-card">
+            <span class="metric-icon count-icon">
+              <mat-icon>receipt_long</mat-icon>
+            </span>
+            <p>Transactions</p>
+            <strong>{{ dailyTransactions.length }}</strong>
+          </article>
+        </section>
+
+        <section class="report-card">
+          <div class="card-heading">
+            <div>
+              <h3>Spending by category</h3>
+              <p>How your daily expenses are distributed.</p>
+            </div>
+            <mat-icon>pie_chart</mat-icon>
+          </div>
+
+          @if (dailyCategories.length) {
+            @for (item of dailyCategories; track item.category) {
+              <div class="category-row">
+                <div class="category-icon">
+                  <mat-icon>{{ item.icon }}</mat-icon>
+                </div>
+
+                <div class="category-details">
+                  <div class="category-label">
+                    <strong>{{ item.category }}</strong>
+                    <span>{{ item.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill"
+                      [style.width.%]="item.percentage"></div>
+                  </div>
+                  <small>{{ item.percentage | number:'1.0-0' }}% of spending</small>
+                </div>
+              </div>
+            }
+          } @else {
+            <p class="empty-message">No expenses recorded on this day.</p>
+          }
+        </section>
+
+        <section class="report-card">
+          <div class="card-heading">
+            <div>
+              <h3>Daily highlights</h3>
+              <p>A quick look at your spending.</p>
+            </div>
+            <mat-icon>insights</mat-icon>
+          </div>
+
+          <div class="highlight-row">
+            <span>Highest expense</span>
+            <strong>
+              @if (highestDailyExpense) {
+                {{ highestDailyExpense.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+              } @else {
+                —
+              }
+            </strong>
+          </div>
+
+          @if (highestDailyExpense) {
+            <div class="highlight-description">
+              {{ highestDailyExpense.title }} · {{ highestDailyExpense.category }}
+            </div>
+          }
+
+          <div class="highlight-row">
+            <span>Compared with previous day</span>
+            <strong>
+              @if (dailyComparison === null) {
+                No previous data
+              } @else {
+                {{ dailyComparison > 0 ? '+' : '' }}{{ dailyComparison | number:'1.0-1' }}%
+              }
+            </strong>
+          </div>
+        </section>
+
+        <section class="report-card">
+          <div class="card-heading">
+            <div>
+              <h3>Transactions</h3>
+              <p>All income and expenses for this day.</p>
+            </div>
+            <span class="count-pill">{{ dailyTransactions.length }}</span>
+          </div>
+
+          @if (dailyTransactions.length) {
+            @for (transaction of dailyTransactions; track transaction.transactionId) {
+              <div class="transaction-row">
+                <span class="category-icon">
+                  <mat-icon>{{ categoryIcons[transaction.category] || 'category' }}</mat-icon>
+                </span>
+
+                <div class="transaction-details">
+                  <strong>{{ transaction.title }}</strong>
+                  <small>{{ transaction.category }}</small>
+                </div>
+
+                <strong [class.positive]="transaction.type === 'income'"
+                  [class.negative]="transaction.type === 'expense'">
+                  {{ transaction.type === 'income' ? '+' : '−' }}
+                  {{ transaction.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+                </strong>
+              </div>
+            }
+          } @else {
+            <p class="empty-message">No transactions found for this day.</p>
+          }
+        </section>
+
+      } @else {
+
+        <section class="period-heading">
+          <div>
+            <span class="eyebrow">MONTHLY OVERVIEW</span>
+            <h2>Your monthly report</h2>
+            <p>See how your money performed this month.</p>
+          </div>
+        </section>
+
+        <div class="period-selector">
+          <button type="button" (click)="changeMonth(-1)" aria-label="Previous month">
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+
+          <label>
+            <mat-icon>calendar_month</mat-icon>
+            <input type="month"
+              [value]="selectedMonth"
+              [max]="localMonthForInput"
+              (change)="selectedMonth = $any($event.target).value"
+            />
+          </label>
+
+          <button type="button"
+            (click)="changeMonth(1)"
+            [disabled]="isCurrentMonth"
+            aria-label="Next month">
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+
+        <div class="date-caption">{{ monthLabel }}</div>
+
+        <section class="report-hero">
+          <span>Monthly savings</span>
+          <h2>{{ monthlySavings | currency:'INR':'symbol':'1.0-0':'en-IN' }}</h2>
+          <div class="hero-footer">
+            <span>{{ savingsRate | number:'1.0-1' }}% savings rate</span>
+            <mat-icon>savings</mat-icon>
+          </div>
+        </section>
+
+        <section class="metric-grid">
+          <article class="metric-card">
+            <span class="metric-icon income-icon">
+              <mat-icon>trending_up</mat-icon>
+            </span>
+            <p>Total income</p>
+            <strong class="positive">
+              {{ monthlyIncomeTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </strong>
+          </article>
+
+          <article class="metric-card">
+            <span class="metric-icon expense-icon">
+              <mat-icon>trending_down</mat-icon>
+            </span>
+            <p>Total expenses</p>
+            <strong class="negative">
+              {{ monthlyExpenseTotal | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </strong>
+          </article>
+
+          <article class="metric-card">
+            <span class="metric-icon savings-icon">
+              <mat-icon>savings</mat-icon>
+            </span>
+            <p>Average daily spend</p>
+            <strong>
+              {{ averageDailySpending | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+            </strong>
+          </article>
+
+          <article class="metric-card">
+            <span class="metric-icon count-icon">
+              <mat-icon>receipt_long</mat-icon>
+            </span>
+            <p>Transactions</p>
+            <strong>{{ monthlyTransactions.length }}</strong>
+          </article>
+        </section>
+
+        <section class="report-card">
+          <div class="card-heading">
+            <div>
+              <h3>Spending by category</h3>
+              <p>Your monthly expense distribution.</p>
+            </div>
+            <mat-icon>pie_chart</mat-icon>
+          </div>
+
+          @if (monthlyCategories.length) {
+            @for (item of monthlyCategories; track item.category) {
+              <div class="category-row">
+                <div class="category-icon">
+                  <mat-icon>{{ item.icon }}</mat-icon>
+                </div>
+
+                <div class="category-details">
+                  <div class="category-label">
+                    <strong>{{ item.category }}</strong>
+                    <span>{{ item.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill"
+                      [style.width.%]="item.percentage"></div>
+                  </div>
+                  <small>{{ item.percentage | number:'1.0-0' }}% of monthly spending</small>
+                </div>
+              </div>
+            }
+          } @else {
+            <p class="empty-message">No expenses recorded this month.</p>
+          }
+        </section>
+
+        <section class="report-card">
+          <div class="card-heading">
+            <div>
+              <h3>Monthly insights</h3>
+              <p>Useful information about your spending.</p>
+            </div>
+            <mat-icon>insights</mat-icon>
+          </div>
+
+          <div class="highlight-row">
+            <span>Highest spending day</span>
+            <strong>
+              @if (highestSpendingDay) {
+                {{ highestSpendingDay.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+              } @else {
+                —
+              }
+            </strong>
+          </div>
+
+          @if (highestSpendingDay) {
+            <div class="highlight-description">
+              {{ highestSpendingDay.date | date:'d MMMM yyyy' }}
+            </div>
+          }
+
+          <div class="highlight-row">
+            <span>Highest individual expense</span>
+            <strong>
+              @if (highestMonthlyExpense) {
+                {{ highestMonthlyExpense.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+              } @else {
+                —
+              }
+            </strong>
+          </div>
+
+          @if (highestMonthlyExpense) {
+            <div class="highlight-description">
+              {{ highestMonthlyExpense.title }} · {{ highestMonthlyExpense.category }}
+            </div>
+          }
+
+          <div class="highlight-row">
+            <span>Compared with previous month</span>
+            <strong>
+              @if (monthlyExpenseChange === null) {
+                No previous data
+              } @else {
+                {{ monthlyExpenseChange > 0 ? '+' : '' }}{{ monthlyExpenseChange | number:'1.0-1' }}%
+              }
+            </strong>
+          </div>
+        </section>
+
+        <section class="report-card">
+          <div class="card-heading">
+            <div>
+              <h3>Daily spending activity</h3>
+              <p>Expense totals for days with spending.</p>
+            </div>
+            <mat-icon>bar_chart</mat-icon>
+          </div>
+
+          @if (monthlyDailyBreakdown.length) {
+            @for (day of monthlyDailyBreakdown; track day.date) {
+              <div class="daily-bar-row">
+                <span>{{ day.date | date:'d MMM' }}</span>
+                <div class="progress-track">
+                  <div class="progress-fill"
+                    [style.width.%]="day.percentage"></div>
+                </div>
+                <strong>
+                  {{ day.amount | currency:'INR':'symbol':'1.0-0':'en-IN' }}
+                </strong>
+              </div>
+            }
+          } @else {
+            <p class="empty-message">No daily spending data available.</p>
+          }
+        </section>
+
+      }
+
+    }
+
+    <footer class="reports-footer">
+      <mat-icon>verified_user</mat-icon>
+      Calculated from your SpendWise transactions.
+    </footer>
+
+  </main>
+
+  <nav class="report-bottom-nav" aria-label="Main navigation">
+    <a routerLink="/dashboard">
+      <mat-icon>home</mat-icon>
+      <span>Home</span>
+    </a>
+    <a routerLink="/dashboard" fragment="activity">
+      <mat-icon>list_alt</mat-icon>
+      <span>Activity</span>
+    </a>
+    <a routerLink="/dashboard" class="nav-add">
+      <mat-icon>add</mat-icon>
+      <span>Add</span>
+    </a>
+    <a routerLink="/reports" class="active">
+      <mat-icon>bar_chart</mat-icon>
+      <span>Reports</span>
+    </a>
+    <a routerLink="/dashboard">
+      <mat-icon>person</mat-icon>
+      <span>Profile</span>
+    </a>
+  </nav>
+
+</div>

@@ -226,6 +226,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   budgetDrafts: Record<string, number | string> = {};
   budgetSavedMessage = '';
   budgetErrorMessage = '';
+  isLoadingBudgets = true;
   isSavingBudgets = false;
 
   // Sidebar navigation
@@ -978,6 +979,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   }
 
   loadBudgets(): void {
+    this.isLoadingBudgets = true;
     this.budgetErrorMessage = '';
     this.http.get<{ budget: { categories?: Record<string, number>; exists?: boolean } }>(
       this.budgetApiUrl,
@@ -992,6 +994,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
         const hasRemoteRecord = response.budget?.exists ?? hasRemoteBudgets;
         if (hasRemoteRecord) {
           this.setBudgets(remoteBudgets);
+          this.isLoadingBudgets = false;
           return;
         }
 
@@ -1002,21 +1005,27 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
             { month: this.currentMonthKey, categories: legacyBudgets },
             { headers: this.getAuthHeaders() }
           ).subscribe({
-            next: saved => this.setBudgets(saved.budget?.categories || legacyBudgets),
+            next: saved => {
+              this.setBudgets(saved.budget?.categories || legacyBudgets);
+              this.isLoadingBudgets = false;
+            },
             error: error => {
               this.budgetErrorMessage =
                 error.error?.message || 'Unable to sync your saved budgets.';
               this.setBudgets(legacyBudgets);
+              this.isLoadingBudgets = false;
             }
           });
           return;
         }
 
         this.setBudgets({});
+        this.isLoadingBudgets = false;
       },
       error: error => {
         this.budgetErrorMessage =
           error.error?.message || 'Unable to load budgets from your account.';
+        this.isLoadingBudgets = false;
       }
     });
   }

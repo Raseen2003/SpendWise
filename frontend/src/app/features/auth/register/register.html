@@ -252,7 +252,10 @@
   "
 >
   @if (isLoading) {
-    <span>Creating Account...</span>
+    <span class="loading-indicator" aria-live="polite">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      Creating account...
+    </span>
   } @else {
     <span>Create Account</span>
   }

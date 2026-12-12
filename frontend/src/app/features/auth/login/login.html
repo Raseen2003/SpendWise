@@ -153,7 +153,10 @@
   [disabled]="loginForm.invalid || isLoading"
 >
   @if (isLoading) {
-    <span>Signing In...</span>
+    <span class="loading-indicator" aria-live="polite">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      Signing in...
+    </span>
   } @else {
     <span>Sign In</span>
   }

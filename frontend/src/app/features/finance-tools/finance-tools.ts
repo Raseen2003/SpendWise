@@ -60,6 +60,7 @@ export class FinanceTools implements OnInit {
   isLoadingGoals = false;
   isSaving = false;
   completingId: string | null = null;
+  contributingGoalId: string | null = null;
   errorMessage = '';
   successMessage = '';
 
@@ -300,6 +301,7 @@ export class FinanceTools implements OnInit {
     }
 
     this.clearMessages();
+    this.contributingGoalId = goal._id;
     this.http.post<{ goal: SavingsGoal }>(
       `${this.apiUrl}/goals/${goal._id}/contributions`,
       { amount },
@@ -310,9 +312,11 @@ export class FinanceTools implements OnInit {
           existing._id === goal._id ? response.goal : existing
         );
         this.contributionDrafts[goal._id] = null;
+        this.contributingGoalId = null;
         this.successMessage = `Contribution added to ${goal.name}.`;
       },
       error: error => {
+        this.contributingGoalId = null;
         this.errorMessage = error.error?.message || 'Unable to add this contribution.';
       }
     });

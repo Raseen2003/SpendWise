@@ -155,7 +155,14 @@
             </label>
 
             <button type="submit" [disabled]="recurringFormRef.invalid || isSaving">
-              {{ isSaving ? 'Saving...' : 'Save recurring transaction' }}
+              @if (isSaving) {
+                <span class="loading-indicator">
+                  <span class="loading-spinner" aria-hidden="true"></span>
+                  Saving...
+                </span>
+              } @else {
+                Save recurring transaction
+              }
             </button>
           </form>
         </section>
@@ -163,7 +170,10 @@
         <section class="tool-list" aria-label="Your recurring transactions">
           <h3>Your schedule <span>{{ recurringItems.length }}</span></h3>
           @if (isLoadingRecurring) {
-            <p class="empty-state">Loading your recurring items...</p>
+            <p class="empty-state loading-indicator" role="status" aria-live="polite">
+              <span class="loading-spinner" aria-hidden="true"></span>
+              Loading recurring transactions...
+            </p>
           } @else if (recurringItems.length === 0) {
             <p class="empty-state">No recurring transactions yet. Add one to get started.</p>
           } @else {
@@ -257,7 +267,14 @@
             />
 
             <button type="submit" [disabled]="goalFormRef.invalid || isSaving">
-              {{ isSaving ? 'Saving...' : 'Create goal' }}
+              @if (isSaving) {
+                <span class="loading-indicator">
+                  <span class="loading-spinner" aria-hidden="true"></span>
+                  Saving...
+                </span>
+              } @else {
+                Create goal
+              }
             </button>
           </form>
         </section>
@@ -265,7 +282,10 @@
         <section class="tool-list" aria-label="Your savings goals">
           <h3>Your goals <span>{{ goals.length }}</span></h3>
           @if (isLoadingGoals) {
-            <p class="empty-state">Loading your savings goals...</p>
+            <p class="empty-state loading-indicator" role="status" aria-live="polite">
+              <span class="loading-spinner" aria-hidden="true"></span>
+              Loading savings goals...
+            </p>
           } @else if (goals.length === 0) {
             <p class="empty-state">No savings goals yet. Create your first goal.</p>
           } @else {
@@ -319,7 +339,13 @@
                       [(ngModel)]="contributionDrafts[goal._id]"
                       required
                     />
-                    <button type="submit">Add</button>
+                    <button type="submit" [disabled]="contributingGoalId === goal._id">
+                      @if (contributingGoalId === goal._id) {
+                        <span class="loading-spinner" aria-hidden="true"></span>
+                      } @else {
+                        Add
+                      }
+                    </button>
                   </form>
                 }
               </article>

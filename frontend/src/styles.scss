@@ -38,6 +38,31 @@ body {
 }
 /* You can add global styles to this file, and also import other style files */
 
+.loading-spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spendwise-spin 0.7s linear infinite;
+  vertical-align: middle;
+}
+
+.loading-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+@keyframes spendwise-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .dashboard-layout .amount-display-box {
   display: flex;
   align-items: center;
@@ -103,38 +128,6 @@ body {
       color: var(--primary);
     }
 
-    .dashboard-layout .mobile-tools-shortcuts {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 9px;
-      margin-bottom: 14px;
-    }
-
-    .dashboard-layout .mobile-tools-shortcuts a {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-      padding: 11px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--surface);
-      color: var(--text);
-      font-size: 10px;
-      font-weight: 700;
-      text-decoration: none;
-    }
-
-    .dashboard-layout .mobile-tools-shortcuts mat-icon {
-      flex: 0 0 19px;
-      color: var(--primary);
-      font-size: 19px;
-    }
-
-    .dashboard-layout .budget-actions .save-btn:disabled {
-      opacity: 0.6;
-      cursor: wait;
-    }
   }
 }
 

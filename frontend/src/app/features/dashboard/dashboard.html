@@ -139,7 +139,21 @@
     <!-- Dashboard Content -->
     <section class="dashboard-content">
 
-     
+      @if (isLoading) {
+        <div class="dashboard-loading" role="status" aria-live="polite">
+          <span class="loading-spinner" aria-hidden="true"></span>
+          <span>Loading your dashboard...</span>
+        </div>
+      }
+
+      @if (errorMessage) {
+        <div class="dashboard-error" role="alert">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorMessage }}</span>
+          <button type="button" (click)="loadDashboardData()">Retry</button>
+        </div>
+      }
+
 <div class="mobile-greeting">
   <div>
     <p>Welcome back</p>
@@ -471,12 +485,21 @@
             <p class="profile-status success" role="status">{{ budgetSavedMessage }}</p>
           }
           @if (budgetErrorMessage) {
-            <p class="profile-status error" role="alert">{{ budgetErrorMessage }}</p>
+            <p class="profile-status error" role="alert">
+              {{ budgetErrorMessage }}
+              <button type="button" (click)="loadBudgets()">Retry</button>
+            </p>
           }
 
-          <div class="budgets-grid">
-            @for (item of budgetProgressList; track item.category) {
-              <div class="budget-card" [ngClass]="item.status">
+          @if (isLoadingBudgets) {
+            <div class="dashboard-section-loading" role="status" aria-live="polite">
+              <span class="loading-spinner" aria-hidden="true"></span>
+              Loading your budgets...
+            </div>
+          } @else {
+            <div class="budgets-grid">
+              @for (item of budgetProgressList; track item.category) {
+                <div class="budget-card" [ngClass]="item.status">
                 <div class="budget-card-top">
                   <div class="budget-cat-label">
                     <mat-icon>{{ categoryIcons[item.category] || 'category' }}</mat-icon>
@@ -516,15 +539,23 @@
                     <div class="daily-progress-fill" [style.width.%]="item.percentage"></div>
                   </div>
                 }
-              </div>
-            }
-          </div>
+                </div>
+              }
+            </div>
 
-          <div class="budget-actions">
-            <button type="button" class="save-btn" (click)="saveBudgets()" [disabled]="isSavingBudgets">
-              {{ isSavingBudgets ? 'Saving...' : 'Save Monthly Budgets' }}
-            </button>
-          </div>
+            <div class="budget-actions">
+              <button type="button" class="save-btn" (click)="saveBudgets()" [disabled]="isSavingBudgets">
+                @if (isSavingBudgets) {
+                  <span class="loading-indicator">
+                    <span class="loading-spinner" aria-hidden="true"></span>
+                    Saving...
+                  </span>
+                } @else {
+                  Save Monthly Budgets
+                }
+              </button>
+            </div>
+          }
         </section>
       } @else {
 
@@ -534,10 +565,6 @@
           <p>Here's what's happening with your money.</p>
         </div>
       </div>
-
-      @if (errorMessage) {
-        <p class="empty-transactions">{{ errorMessage }}</p>
-      }
 
       <!-- Summary Cards -->
       <div class="summary-grid">
@@ -993,7 +1020,10 @@
 
       @if (profileTab === 'profile') {
         @if (isProfileLoading) {
-          <p class="profile-status" role="status">Loading your profile...</p>
+          <p class="profile-status loading-indicator" role="status" aria-live="polite">
+            <span class="loading-spinner" aria-hidden="true"></span>
+            Loading your profile...
+          </p>
         }
 
         <form #profileFormRef="ngForm" (ngSubmit)="saveProfile()">
@@ -1037,7 +1067,14 @@
             <button type="button" class="profile-logout" (click)="logout()">Log out</button>
             <button type="button" class="profile-cancel" (click)="closeProfileEditor()">Cancel</button>
             <button type="submit" [disabled]="profileFormRef.invalid || isProfileSaving || isProfileLoading">
-              {{ isProfileSaving ? 'Saving...' : 'Save changes' }}
+              @if (isProfileSaving) {
+                <span class="loading-indicator">
+                  <span class="loading-spinner" aria-hidden="true"></span>
+                  Saving...
+                </span>
+              } @else {
+                Save changes
+              }
             </button>
           </div>
         </form>
@@ -1083,7 +1120,14 @@
 
           <div class="profile-actions">
             <button type="submit" [disabled]="isPasswordSaving">
-              {{ isPasswordSaving ? 'Updating...' : 'Update password' }}
+              @if (isPasswordSaving) {
+                <span class="loading-indicator">
+                  <span class="loading-spinner" aria-hidden="true"></span>
+                  Updating...
+                </span>
+              } @else {
+                Update password
+              }
             </button>
           </div>
         </form>
@@ -1107,7 +1151,14 @@
             [disabled]="isDeactivating"
             (click)="confirmDeactivateAccount()"
           >
-            {{ isDeactivating ? 'Deactivating...' : 'Deactivate account' }}
+            @if (isDeactivating) {
+              <span class="loading-indicator">
+                <span class="loading-spinner" aria-hidden="true"></span>
+                Deactivating...
+              </span>
+            } @else {
+              Deactivate account
+            }
           </button>
         </div>
       }
@@ -1329,7 +1380,14 @@
               class="save-btn"
               [disabled]="expenseForm.invalid || isSaving"
             >
-              {{ isSaving ? 'Saving...' : (editingTransactionId ? 'Update Transaction' : 'Save Transaction') }}
+              @if (isSaving) {
+                <span class="loading-indicator">
+                  <span class="loading-spinner" aria-hidden="true"></span>
+                  {{ editingTransactionId ? 'Updating...' : 'Saving...' }}
+                </span>
+              } @else {
+                {{ editingTransactionId ? 'Update Transaction' : 'Save Transaction' }}
+              }
             </button>
 
           </div>

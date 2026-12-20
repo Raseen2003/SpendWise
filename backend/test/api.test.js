@@ -455,9 +455,13 @@ describe('SpendWise Backend Security & Validation', () => {
     Transaction.find = (filter) => {
       capturedFilter = filter;
       return {
-        sort: () => ({
-          skip: () => ({
-            limit: async () => []
+        select: () => ({
+          sort: () => ({
+            skip: () => ({
+              limit: () => ({
+                lean: async () => []
+              })
+            })
           })
         })
       };

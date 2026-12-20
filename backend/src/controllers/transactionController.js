@@ -152,9 +152,11 @@ const getTransactions = async (req, res) => {
 
     const [transactions, total] = await Promise.all([
       Transaction.find(filter)
+        .select('transactionId title amount type category date note -_id')
         .sort({ date: -1, createdAt: -1 })
         .skip(skip)
-        .limit(parsedLimit),
+        .limit(parsedLimit)
+        .lean(),
       Transaction.countDocuments(filter)
     ]);
 
@@ -367,7 +369,7 @@ const getTransactionSummary = async (req, res) => {
     const transactions = await Transaction.find({
       userId: req.user.userId,
       date: { $gte: start, $lte: end }
-    }).sort({ date: 1 });
+    }).sort({ date: 1 }).lean();
 
     let totalIncome = 0;
     let totalExpenses = 0;

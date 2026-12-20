@@ -314,6 +314,9 @@
                 <div class="mobile-transaction-info">
                   <strong>{{ transaction.title }}</strong>
                   <span>{{ transaction.category }}</span>
+                  @if (transaction.note?.trim()) {
+                    <small class="mobile-transaction-note">{{ transaction.note }}</small>
+                  }
                 </div>
                 <strong
                   class="mobile-transaction-amount"

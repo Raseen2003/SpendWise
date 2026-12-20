@@ -50,6 +50,7 @@ export class Reports implements OnInit {
     Food: 'restaurant',
     Shopping: 'shopping_bag',
     Transport: 'directions_car',
+    Fuel: 'local_gas_station',
     Bills: 'receipt',
     Entertainment: 'movie',
     Health: 'medical_services',

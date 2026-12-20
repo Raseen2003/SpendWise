@@ -591,3 +591,14 @@ body {
     font-size: 16px;
   }
 }
+
+/* Prevent automatic zoom when focusing form fields on iPhone */
+@media screen and (max-width: 767px) {
+  input,
+  textarea,
+  select,
+  .mat-mdc-input-element {
+    font-size: 16px !important;
+  }
+}
+
